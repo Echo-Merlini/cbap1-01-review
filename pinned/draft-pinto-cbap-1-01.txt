@@ -1,0 +1,2800 @@
+
+
+
+
+Network Working Group                                           T. Pinto
+Internet-Draft                                    Independent Researcher
+Intended status: Standards Track                        19 November 2026
+Expires: 23 May 2027
+
+
+         Contestability Binding Application Profile 1 (CBAP-1)
+                         draft-pinto-cbap-1-01
+
+Abstract
+
+   Signed authorization records can show that an action was authorized
+   under specified rules, but they do not by themselves establish a
+   stable or verifiable path for an Affected Party to contest that
+   action.
+
+   This document defines Contestability Binding Application Profile 1
+   (CBAP-1), a closed application profile that binds an Authorization
+   Artifact to signed contestation terms before execution.  CBAP-1
+   specifies deterministic CBOR and COSE encoding, fixed artifact
+   formats, executor-verification and execution records, by-value policy
+   material, a half-open filing window, a closed structured result, and
+   deterministic first-failure reason codes.
+
+   CBAP-1 does not define contestation notices, active execution-state
+   effects, network reachability checks, policy-freshness evaluation,
+   dispute adjudication, or remedy.  It reports authenticated protocol
+   facts and signed claims without asserting forum independence, legal
+   validity, physical execution order, or fairness.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 23 May 2027.
+
+
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 1]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction  . . . . . . . . . . . . . . . . . . . . . . . .   3
+   2.  Requirements Language . . . . . . . . . . . . . . . . . . . .   3
+   3.  Scope . . . . . . . . . . . . . . . . . . . . . . . . . . . .   4
+   4.  Terminology . . . . . . . . . . . . . . . . . . . . . . . . .   4
+   5.  CBAP-1 Profile  . . . . . . . . . . . . . . . . . . . . . . .   6
+     5.1.  Mandatory encoding: CBAP-1 Core Deterministic CBOR  . . .   6
+     5.2.  Mandatory signature envelope  . . . . . . . . . . . . . .  12
+     5.3.  CBAP-1 closed data model  . . . . . . . . . . . . . . . .  14
+     5.4.  CBAP-1 digest and construction rules  . . . . . . . . . .  20
+     5.5.  CBAP-1 trust and verification inputs  . . . . . . . . . .  21
+   6.  Structured result . . . . . . . . . . . . . . . . . . . . . .  24
+   7.  Verification  . . . . . . . . . . . . . . . . . . . . . . . .  28
+     7.1.  CBAP-1 verification procedure . . . . . . . . . . . . . .  28
+     7.2.  CBAP-1 failure precedence and reason codes  . . . . . . .  35
+       7.2.1.  CBAP-1 structured-result transitions  . . . . . . . .  41
+   8.  Implementation Status . . . . . . . . . . . . . . . . . . . .  44
+   9.  Security Considerations . . . . . . . . . . . . . . . . . . .  45
+     9.1.  Issuer-Controlled Forum . . . . . . . . . . . . . . . . .  45
+     9.2.  Forum Substitution  . . . . . . . . . . . . . . . . . . .  45
+     9.3.  Policy Equivocation . . . . . . . . . . . . . . . . . . .  45
+     9.4.  Endpoint Availability and Network Access  . . . . . . . .  46
+     9.5.  Deadline Control and Clock Bias . . . . . . . . . . . . .  46
+     9.6.  Standing and Privacy  . . . . . . . . . . . . . . . . . .  46
+     9.7.  Abuse Controls and Credential Survivability . . . . . . .  47
+     9.8.  Replay and Exact-Acceptance Scope . . . . . . . . . . . .  47
+     9.9.  Executor Claims and Confidentiality . . . . . . . . . . .  47
+     9.10. Historical Verification and Common Control  . . . . . . .  48
+   10. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  48
+   11. References  . . . . . . . . . . . . . . . . . . . . . . . . .  48
+     11.1.  Normative References . . . . . . . . . . . . . . . . . .  48
+     11.2.  Informative References . . . . . . . . . . . . . . . . .  49
+   Acknowledgements  . . . . . . . . . . . . . . . . . . . . . . . .  50
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 2]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  50
+
+1.  Introduction
+
+   Securing an agent authorization with signatures, receipts, validity
+   limits, and logs can answer one question: was the action authorized
+   under the specified rules?  It does not answer a different question:
+   where and how an Affected Party can contest the action, or which
+   contestation parameters were bound before execution.
+
+   A locator alone is insufficient.  If the forum, procedure, policy
+   references, or filing window can be substituted after authorization,
+   two implementations can validate the same authorization while
+   deriving different contestation paths.
+
+   CBAP-1 removes that ambiguity by binding the Authorization Artifact
+   to signed contestation parameters, Exact Forum Acceptance, executor-
+   verification evidence, an Execution Record, and the policy material
+   required by those objects.  It defines one deterministic verification
+   procedure and one closed structured-result contract.
+
+   The profile is intentionally narrow.  Successful CBAP-1 verification
+   reports selection_provenance: unilateral, exact forum acceptance,
+   pre_execution_evidence: executor_attested, and no active execution-
+   state effect.  It does not infer forum independence, policy fairness,
+   legal standing, current endpoint availability, human receipt,
+   physical execution order, or remedy.
+
+   CBAP-1 is an executable profile of the Contestability Binding
+   architecture described in [I-D.pinto-agent-authz-contestability].
+   That document covers the wider design space, including class-based
+   forum acceptance, contestability notices, multiparty selection
+   evidence, and active execution-state effects.  None of those are part
+   of CBAP-1.  This document is self-contained: an implementation needs
+   only this document and its normative references to produce and verify
+   CBAP-1 objects.  Where the two documents differ on CBAP-1 encoding,
+   verification, or results, this document controls.
+
+2.  Requirements Language
+
+   The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+   "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and
+   "OPTIONAL" in this document are to be interpreted as described in BCP
+   14 [RFC2119] [RFC8174] when, and only when, they appear in all
+   capitals, as shown here.
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 3]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+3.  Scope
+
+   This document specifies one self-contained application profile.  It
+   defines the encoding rules, payload structures, trust inputs,
+   verification procedure, and result contract required to bind an
+   authorization to contestation terms before execution.
+
+   CBAP-1 specifies:
+
+   *  Core Deterministic CBOR encoding with fixed resource ceilings for
+      the complete bundle and its signed objects;
+
+   *  tagged embedded-payload COSE_Sign1 objects using the fixed CBAP-1
+      Ed25519 profile;
+
+   *  closed schemas for the Contestation Parameters Object, Exact Forum
+      Acceptance Statement, Authorization Artifact, Executor
+      Verification record, Execution Record, policy set, and bundle;
+
+   *  direct binding between the Authorization Artifact and CPO,
+      together with exact forum-terms binding;
+
+   *  local trust inputs for issuer, forum, and executor roles;
+
+   *  a half-open filing window [executed-at, filing_deadline);
+
+   *  a deterministic 22-boundary verification procedure;
+
+   *  a 17-entry structured result comprising 16 semantic fields plus
+      reasons, with a closed CBAP-1-reachable vocabulary; and
+
+   *  a closed first-failure vocabulary of 22 reason codes.
+
+   CBAP-1 does not define class-based forum acceptance, separate
+   contestability notices, multiparty or external selection evidence,
+   active hold or fence effects, network reachability checks, policy-
+   freshness evaluation, or generic extension machinery.
+
+   This document also does not define dispute adjudication, evidence
+   exchange, appeals, remedies, legal standing, forum impartiality,
+   legal enforceability, or the legitimacy of the underlying
+   authorization or policy.
+
+4.  Terminology
+
+   *Authorization Artifact:* The signed cbap1-authorization object
+   defined by this profile.  It binds the authorization identifier,
+   issuer, validity interval, action digest, and CPO digest.
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 4]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   *Authorization Instance Identifier (authorization-id):* The
+   authorization-id CDDL member is a 16-byte identifier for one
+   authorization instance, intended to be globally unique or collision-
+   resistant.
+
+   *Action Digest (action_digest):* SHA-256(action_bytes) over the exact
+   action byte string carried by the bundle, recomputed and checked
+   against each signed object that carries the action digest.
+
+   *Contestation Parameters Object (CPO):* The closed signed data
+   structure defined by the CBAP-1 CDDL in Section 5.3.
+
+   *Contestation Terms:* The per-authorization cbap1-terms data carried
+   in the signed CPO payload, including profile identifiers,
+   authorization validity, forum and policy references, affected-party
+   access declarations, and filing-window parameters.  The terms have no
+   standalone signature: the CPO signature authenticates them, and the
+   Authorization Artifact binds the signed CPO by digest.
+
+   *Contestability Binding:* The cryptographic binding from the
+   Authorization Artifact to the exact signed CPO through its digest,
+   together with the cross-object bindings verified by Section 7.
+
+   *Forum:* The service or institution designated to receive a
+   contestation.  Successful signature verification authenticates the
+   forum-signed statement under the configured trust inputs; it does not
+   establish forum independence, competence, fairness, or legal
+   jurisdiction.
+
+   *Exact Forum Acceptance Statement:* The forum-signed acceptance of
+   the exact forum_terms projection bound to the CPO.
+
+   *Authorization Binding Profile (ABP):* The rules used to verify and
+   project the Authorization Artifact.  CBAP-1 fixes one Authorization
+   Artifact format and one ABP identifier.
+
+   *Authorization Trust Profile:* The exact opaque 32-byte digest
+   supplied by trusted local policy and bound in CPO terms label 3 to
+   identify the authorization trust semantics accepted by the verifier.
+   CBAP-1 does not derive this identifier from a locally provided
+   profile object.
+
+   *Standing Policy:* Versioned policy material identified by digest and
+   URI that describes which roles or parties may file.  CBAP-1 verifies
+   its bound identity and by-value integrity but does not establish the
+   legitimacy of the policy.
+
+
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 5]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   *Affected Party:* A person or organization whose interests may be
+   materially affected by an authorized action.  An Affected Party need
+   not be the principal, agent, issuer, executor, or relying party.
+
+5.  CBAP-1 Profile
+
+5.1.  Mandatory encoding: CBAP-1 Core Deterministic CBOR
+
+   The Contestability Binding Application Profile 1 (CBAP-1) is the
+   mandatory-to-implement encoding and executable profile defined by
+   this document.  CBAP-1 uses the Core Deterministic Encoding
+   Requirements in Section 4.2.1 of [RFC8949].  It does not use the
+   length-first map key ordering in Section 4.2.3 of [RFC8949],
+   historically called canonical CBOR by [RFC7049].
+
+   A CBAP-1 encoder and verifier MUST enforce all of the following:
+
+   *  preferred and shortest serialization for every integer, length,
+      and tag argument;
+
+   *  definite-length byte strings, text strings, arrays, and maps only;
+
+   *  bytewise-lexicographic ordering of the deterministic encodings of
+      map keys;
+
+   *  rejection of duplicate map keys before conversion to a host-
+      language map;
+
+   *  rejection of floating-point values and simple values other than
+      false, true, and null; at the bundle outer-item boundary,
+      rejection of every CBOR tag, including tag 18; for each signed
+      COSE_Sign1 object carried inside a bundle bstr, exactly one CBOR
+      tag is permitted: the required outermost tag 18.  A missing outer
+      tag 18, an outer tag other than 18, any additional nested or
+      repeated tag 18, and any other tag occurrence in the item decoded
+      from the bundle member bstr fail P01, before tagged COSE_Sign1
+      shape is evaluated.  A tag occurrence in the CBOR decoded from the
+      protected-header bstr fails P03, and a tag occurrence in the CBOR
+      decoded from the payload bstr fails P04;
+
+   *  well-formed UTF-8 text strings, compared as encoded bytes without
+      Unicode, URI, case, or percent-encoding normalization;
+
+   *  deterministic encoding of each map key according to its CBOR type.
+      Whether a map member label is an unsigned integer and one of the
+      labels admitted by the closed CDDL is a closed-schema constraint,
+      not a Core Deterministic CBOR constraint.
+
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 6]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   The closed CBAP-1 CDDL uses none of the simple values false, true, or
+   null.  Their allowance at the Core Deterministic CBOR layer does not
+   make them valid where the closed CDDL requires another type; such a
+   mismatch fails at the relevant closed-schema boundary.
+
+   Before allocating, slicing, advancing an input cursor, or iterating a
+   declared collection length, a decoder MUST verify with checked
+   arithmetic that the length is representable by the host and does not
+   exceed the remaining input.  A declared length or count that cannot
+   be consumed from the received bytes MUST be rejected at the enclosing
+   encoding boundary.  It MUST NOT wrap an offset, panic, abort the
+   process, or attempt an allocation based only on the received length.
+
+   CBAP-1 additionally fixes the following limits.  MAX_POLICY_PAIRS is
+   listed here but is a profile-specific policy-set limit evaluated only
+   at B5; it is not a generic CBOR decoding resource ceiling at B3:
+
+   MAX_BUNDLE_BYTES         = 8388608
+   MAX_BSTR_BYTES           = 1048576
+   MAX_TSTR_UTF8_BYTES      = 4096
+   MAX_COLLECTION_MEMBERS   = 64
+   MAX_NESTING_DEPTH        = 32
+   MAX_POLICY_PAIRS         = 5
+
+   After verification-time and required local-input validation (B1 and
+   B2) and before parsing the outer CBOR item, a verifier MUST require
+   the complete received bundle to be no more than MAX_BUNDLE_BYTES
+   bytes.  A larger bundle fails at outer_encoding_invalid without
+   parsing the bundle.
+
+   At each CBOR decoding boundary, before allocation or iteration, the
+   decoder MUST require every definite-length byte string to be no more
+   than MAX_BSTR_BYTES, every definite-length text string to contain no
+   more than MAX_TSTR_UTF8_BYTES received UTF-8 bytes, every array or
+   map to contain no more than MAX_COLLECTION_MEMBERS members, and
+   nesting depth to be no more than MAX_NESTING_DEPTH.  For the nesting-
+   depth predicate at each independently decoded CBOR boundary, the root
+   item has depth 0; descending from an item to the data item carried by
+   a tag, to an array element, or to a map key or map value increments
+   depth by one, and the decoder MUST reject before descending when the
+   resulting child depth would exceed MAX_NESTING_DEPTH.  A byte string
+   is opaque for nesting-depth accounting at the boundary that decodes
+   it; when bytes carried in a byte string are subsequently decoded as
+   CBOR by this profile, that parse is a new independent CBOR boundary
+   whose root again has depth 0.  Thus depth 32 is permitted and an
+   attempted descent to depth 33 is rejected.  The text-string ceiling
+   is measured on received UTF-8 bytes, not Unicode scalar values.
+
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 7]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   Generic resource-ceiling predicates belong to the boundary currently
+   decoding the item.  At the outer-item boundary, violation returns
+   outer_encoding_invalid; at signed-object boundaries 6 through 10,
+   violation returns that signed object's existing invalid reason.
+   Generic resource-ceiling predicates are evaluated before allocation,
+   iteration, closed-schema predicates, and later cross-object or
+   profile predicates that require the decoded value.  In particular,
+   MAX_COLLECTION_MEMBERS = 64 is a generic CBOR decoding ceiling for
+   the outer policy-pair array: an array declaring 65 or more members
+   fails B3 outer_encoding_invalid before B4 or B5.  MAX_POLICY_PAIRS =
+   5 is the exception listed with the ceilings: it is a separate
+   profile-specific policy-set predicate evaluated only at step 5 (B5),
+   not at the boundary decoding the array.  A CDDL-valid array of 6
+   through 64 policy pairs passes B3's generic count check but fails B5
+   policy_set_invalid.
+
+   For example, a 5000-byte payload signer key-id text string or CPO
+   forum key-id text string exceeds MAX_TSTR_UTF8_BYTES while the signed
+   payload is decoded and therefore fails at the enclosing signed-object
+   boundary; a later 1-through-64-byte key rule or step 14 forum-key
+   length predicate is not evaluated.  A 5000-byte URI text string
+   inside a signed payload likewise fails at that signed-object boundary
+   before the step 14 HTTPS-URI predicate.  A 5000-byte protected kid
+   byte string does not exceed MAX_BSTR_BYTES, but it still fails the
+   existing protected-kid 1-through-64-byte constraint at the same
+   signed-object boundary.
+
+   The existing 64-byte key-identifier rules remain stricter than the
+   generic string ceilings wherever they apply and MUST NOT be weakened
+   by these resource limits.  Because CBAP-1 carries action bytes and
+   by-value policy bytes as byte strings, each such byte string is
+   limited to MAX_BSTR_BYTES.
+
+   Every cbap1-uri value in CBAP-1 MUST satisfy the generic URI syntax
+   of [RFC3986] and the https URI scheme requirements in Section 4.2.2
+   of [RFC9110], with these additional profile restrictions:
+
+   *  the scheme is the exact lowercase ASCII string https;
+
+   *  an authority introduced by // is present and contains a non-empty
+      host;
+
+   *  user information is absent;
+
+   *  if a port delimiter is present, the port contains only ASCII
+      digits, begins with a digit in 1..9, is the shortest decimal
+      representation of its value, and has a numeric value in 1..65535;
+
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 8]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   *  every percent-encoded triplet is syntactically complete; and
+
+   *  a fragment component is absent.
+
+   Conformance is determined by the complete component grammar, not by a
+   prefix test or a character allowlist.  In particular:
+
+   *  authority, host, IP-literal, IPv6address, IPvFuture, path-abempty,
+      segment, pchar, and query have the meanings and ABNF defined by
+      [RFC3986];
+
+   *  a bracketed host MUST contain exactly one syntactically valid
+      [RFC3986] IPv6address or IPvFuture value;
+
+   *  [ and ] are permitted only as the delimiters of that IP-literal
+      and MUST be rejected in a registered name, path, or query;
+
+   *  a registered name is validated as reg-name; accepting the
+      characters of a putative hostname without parsing its component
+      boundaries is insufficient; and
+
+   *  IPv6 zone identifiers, including a percent-encoded zone suffix
+      inside an IP-literal, are not supported by CBAP-1 and MUST be
+      rejected.
+
+   [RFC9844] obsoletes [RFC6874] and does not define a replacement URI
+   syntax for zone identifiers.  CBAP-1 deliberately excludes them
+   because a locally scoped zone identifier is not a stable signed
+   identifier across verifiers.
+
+   Path and query components are permitted only when their complete
+   [RFC3986] grammar matches.  An explicit port MUST be validated in its
+   received lexical form before numeric conversion; a verifier MUST NOT
+   strip leading zeros and then validate the resulting number.  CBAP-1
+   performs no URI normalization: the exact ASCII bytes are the
+   identifier and signature input.  A different but allegedly equivalent
+   spelling is a different value.  In particular, https://forum.example/
+   and https://forum.example:443/ remain distinct signed URI values even
+   when a deployment routes both to the same HTTPS service.  A prefix
+   test such as starts_with("https://"), a search for forbidden
+   delimiters, or a component-wide character allowlist is not URI
+   validation.
+
+   The following examples are normative CBAP-1 URI conformance probes.
+   Each value is evaluated as written, without normalization or network
+   resolution.
+
+
+
+
+
+Pinto                      Expires 23 May 2027                  [Page 9]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   +===============================+==========+=======================+
+   | URI                           | Required | Boundary exercised    |
+   |                               | result   |                       |
+   +===============================+==========+=======================+
+   | https://forum.example         | accept   | empty path            |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:1/      | accept   | minimum explicit port |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:443/    | accept   | shortest decimal      |
+   | cases?open=1                  |          | port, path and query  |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:65535/  | accept   | maximum explicit port |
+   +-------------------------------+----------+-----------------------+
+   | https://[2001:db8::1]/cases   | accept   | IPv6 address literal  |
+   +-------------------------------+----------+-----------------------+
+   | https://[v1.a]/cases          | accept   | IPvFuture             |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example/%2Fcase | accept   | complete percent      |
+   |                               |          | triplet in path       |
+   +-------------------------------+----------+-----------------------+
+   | HTTPS://forum.example/        | reject   | scheme is not exact   |
+   |                               |          | lowercase https       |
+   +-------------------------------+----------+-----------------------+
+   | https://                      | reject   | empty host            |
+   +-------------------------------+----------+-----------------------+
+   | https://user@forum.example/   | reject   | user information      |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:/       | reject   | empty explicit port   |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:0/      | reject   | explicit port zero    |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:00/     | reject   | explicit port zero    |
+   |                               |          | and non-shortest form |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:0443/   | reject   | leading zero / non-   |
+   |                               |          | shortest form         |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:00001/  | reject   | leading zeros / non-  |
+   |                               |          | shortest form         |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example:65536/  | reject   | port outside profile  |
+   |                               |          | range                 |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example/%2/     | reject   | incomplete percent    |
+   |                               |          | triplet               |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example/#part   | reject   | fragment present      |
+   +-------------------------------+----------+-----------------------+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 10]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   | https://[:::]/                | reject   | invalid IPv6 address  |
+   |                               |          | literal               |
+   +-------------------------------+----------+-----------------------+
+   | https://[v1.]/                | reject   | invalid IPvFuture     |
+   +-------------------------------+----------+-----------------------+
+   | https://[fe80::1%25eth0]/     | reject   | zone identifier       |
+   |                               |          | unsupported           |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example/a[b]    | reject   | brackets in path      |
+   +-------------------------------+----------+-----------------------+
+   | https://forum.example/?a=[b]  | reject   | brackets in query     |
+   +-------------------------------+----------+-----------------------+
+
+                                 Table 1
+
+   The following conformance probe distinguishes the ordering of
+   Section 4.2.1 of [RFC8949] from length-first ordering.  A conforming
+   CBAP-1 encoder MUST encode the diagnostic map {100: -1, -1: 100} as
+   hexadecimal a2186420201864.  An encoder that places key -1 before key
+   100 is not conformant even if a library describes its output as
+   canonical.
+
+   CBAP-1 fixes SHA-256 as specified by [RFC6234] as its only digest
+   function.  A digest is a 32-byte byte string; an algorithm identifier
+   is not carried beside each digest.  Algorithm substitution is
+   therefore impossible inside the profile.  Adding another hash
+   function requires a new application-profile version.
+
+   Let dCBOR(x) be the exact CBAP-1 deterministic encoding of data item
+   x.  Domain-separated hashes are computed as:
+
+   H(domain, value) = SHA-256(dCBOR([domain, value]))
+
+   domain is the exact lowercase ASCII text string defined at each use.
+   Digests of signed artifacts are SHA-256 over all the exact received
+   bytes of the complete tagged COSE_Sign1 item carried in the
+   corresponding bundle bstr, including the tag, protected-header bytes,
+   payload, and signature; a decoded prefix or a reconstructed encoding
+   is not a digest input.  Policy and action digests are SHA-256 over
+   the exact supplied bytes.  A verifier MUST NOT hash a decoded and
+   reconstructed signed object in place of its received conforming
+   bytes.
+
+
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 11]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+5.2.  Mandatory signature envelope
+
+   Every signed CBAP-1 object is an embedded-payload, tagged COSE_Sign1
+   object as defined by [RFC9052].  The CBOR decoding of that item from
+   the bundle member bstr MUST consume all bytes of that bstr and
+   produce exactly one item; a parseable prefix followed by trailing
+   bytes is invalid at P01 of the current signed-object boundary.  Its
+   complete received CBOR item MUST contain exactly one tag occurrence,
+   the required outermost tag 18, and no nested, repeated, or other tag.
+   Its structure is:
+
+   18([protected, unprotected, payload, signature])
+
+   The protected header map MUST contain exactly:
+
+   { 1: -19, 4: kid }
+
+   Header label 1 is alg; value -19 is the fully specified Ed25519
+   algorithm registered by [RFC9864].  CBAP-1 MUST NOT use the
+   deprecated polymorphic EdDSA value -8.  Header label 4 is kid,
+   encoded as a byte string of 1 through 64 bytes.  The unprotected
+   header map MUST be empty.  The CBOR decoding of the protected-header
+   bstr MUST consume all its bytes as exactly one map at P03, and the
+   CBOR decoding of the embedded payload bstr MUST consume all its bytes
+   as exactly one CBOR item at P04.  Trailing bytes within either bstr
+   fail at the current signed-object boundary rather than at a later
+   digest comparison.  The payload MUST be present as a byte string
+   containing one closed CBAP-1 payload.  Detached payloads,
+   countersignatures, critical headers, and additional protected or
+   unprotected headers are not supported by CBAP-1.
+
+   The signature is computed over the [RFC9052] Sig_structure with
+   context Signature1, the received protected-header bytes, an empty
+   external AAD byte string, and the embedded payload bytes.  Ed25519 is
+   defined by [RFC8032].  The received signature byte string MUST be
+   exactly 64 bytes; this length constraint belongs to the tagged
+   COSE_Sign1 shape predicate and MUST be evaluated before trust
+   resolution or signature verification.  The public key is an Ed25519
+   COSE_Key as defined by [RFC9053], with kty = 1, crv = 6, and a
+   32-byte x public-key value.  Within signature verification, the
+   following subconditions MUST be evaluated in the order stated, and
+   evaluation stops at the first failure.  First, A, exactly the 32-byte
+   x value of the uniquely resolved COSE_Key, MUST decode under
+   Section 5.1.3 of [RFC8032]; in particular, after clearing the encoded
+   x-sign bit, the encoded y coordinate MUST be less than p, and
+   decoding MUST fail if recovery produces x = 0 while the encoded
+   x-sign bit is 1; no reduction of y modulo p, sign-bit repair, re-
+   encoding repair, or other normalization is permitted.  Second, R,
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 12]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   exactly the first 32 bytes of the received signature, MUST satisfy
+   the same decoding and canonical-encoding requirements of
+   Section 5.1.3 of [RFC8032], with no reduction, repair, or
+   normalization.  Third, S, the unsigned little-endian integer
+   represented by the final 32 bytes of the received signature, MUST
+   satisfy 0 <= S < L and MUST NOT be reduced modulo L by the verifier.
+   Fourth, after successful decoding, A MUST be a non-identity point in
+   the prime-order subgroup generated by the Ed25519 base point B: [L]A
+   MUST equal the identity and A MUST NOT equal the identity.  Fifth,
+   after successful decoding, R MUST be a non-identity point in that
+   same prime-order subgroup: [L]R MUST equal the identity and R MUST
+   NOT equal the identity.  These prime-subgroup requirements for A and
+   R are additional CBAP-1 profile restrictions beyond RFC 8032 point
+   decoding.  Sixth, verification MUST use the uncofactored equation
+   [S]B = R + [k]A, with k and the remaining notation as in
+   Section 5.1.7 of [RFC8032]; the cofactored equation is not an
+   alternative CBAP-1 acceptance rule.  Failure of any of these six
+   subconditions is a signature-verification failure at the current
+   signed-object boundary.
+
+   kid is a key-selection hint, not a trust assertion.  The verifier's
+   local trust set MUST resolve the exact protected kid bytes to exactly
+   one authorized public key for the required role.  Zero matching
+   entries, multiple matching entries (including exact duplicates), or
+   no entry authorized for the required role fails trust resolution at
+   the current signed-object boundary as specified by the calling
+   verification step.  Two forum-role entries with the same entry-kid
+   but different forum-id-authorization values remain two matches and do
+   not form a single conforming authorized trust entry.  Within that
+   same trust-resolution predicate, the verifier MUST first match each
+   local entry's role exactly against the required role and its entry-
+   kid bytes exactly against the protected kid, counting every matching
+   entry occurrence, and require exactly one match.  The COSE_Key kid
+   member (label 2) is not an entry selector, and neither its presence
+   nor its value affects matching or cardinality.  Only after the
+   exactly-one decision, the selected entry's key-value MUST be a
+   structurally admissible COSE_Key having kty = 1, crv = 6, an x member
+   that is a 32-byte byte string and, if its alg member is present, alg
+   = -19.  The key_ops COSE_Key member is ignored for CBAP-1 admission
+   and resolution.  A verifier MUST NOT import COSE_KeySet malformed-key
+   filtering or any other rule that drops entries before counting
+   matching occurrences.  Wrong kty, wrong crv, a missing x, or an x
+   value that is not a 32-byte byte string is a trust-resolution failure
+   at the current signed-object boundary.  These COSE_Key checks MUST
+   NOT filter entries before the exactly-one cardinality decision and
+   MUST be completed before signature verification.  Decoding an
+   otherwise structurally admissible 32-byte x value as an Ed25519 point
+   remains part of signature verification as specified above.  The
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 13]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   signer key-id is the CPO payload member 6, Exact Forum Acceptance
+   member 9, Authorization Artifact member 4, Executor Verification
+   member 10, or Execution Record member 10, as applicable; each is a
+   text string.  The protected kid MUST equal the UTF-8 encoding of that
+   key-id byte-for-byte; no Unicode normalization or other
+   transformation is applied.  A protected kid that is not exactly such
+   an encoding is invalid in CBAP-1.
+
+5.3.  CBAP-1 closed data model
+
+   CBAP-1 defines one closed end-to-end path comprising direct
+   authorization binding, exact forum acceptance, issuer-only selection
+   provenance, by-value policy verification, executor-attested pre-
+   execution evidence, an execution-time filing clock, and effect_policy
+   = none.  Class manifests, companion bindings, notices, active
+   execution effects, multiparty selection, and external selection are
+   outside CBAP-1 and are unsupported by this profile.
+
+   In CBAP-1, epoch is an unsigned integer counting seconds from
+   1970-01-01T00:00Z UTC on the POSIX numeric timeline described for
+   nonnegative epoch-based date/time values in Section 3.4.2 of
+   [RFC8949].  CBAP-1 encodes this integer directly as the untagged CDDL
+   uint; it does not use CBOR tag 1.  Fractional and negative epoch
+   values are therefore outside the profile.  Leap seconds follow POSIX-
+   time handling: CBAP-1 does not assign an inserted leap second an
+   additional distinct integer value, and comparisons and deadline
+   arithmetic use that same POSIX numeric timeline.
+
+   The normative CDDL [RFC8610] is:
+
+   digest = bstr .size 32
+   id16 = bstr .size 16
+   epoch = uint
+   key-id = tstr
+   cbap1-uri = tstr
+
+   policy-ref = [cbap1-uri, digest]
+   validity = [not-before: epoch, not-after: epoch]
+   forum = [forum-id: cbap1-uri, submission-endpoint: cbap1-uri,
+            forum-key-id: key-id]
+   filing-window = [basis: 1, duration-seconds: uint]
+   effect-policy = [mode: 0]
+   affected-party-access = [method: 3, discovery-uri: cbap1-uri,
+                            available-until: epoch]
+
+   cbap1-terms = {
+     1: id16,                       ; authorization-id
+     2: digest,                     ; abp-digest
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 14]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+     3: digest,                     ; authorization-trust-profile-digest
+     4: key-id,                     ; authorization-issuer-key-id
+     5: validity,                   ; authorization-validity
+     6: digest,                     ; action-digest
+     7: forum,
+     8: policy-ref,                 ; standing-policy
+     9: policy-ref,                 ; procedure
+     10: filing-window,
+     11: effect-policy,
+     12: policy-ref,                ; selection-policy
+     13: [1* affected-party-access],
+     14: epoch,                     ; issued-at
+     15: epoch,                     ; expires-at
+     16: id16                       ; nonce
+   }
+
+   cbap1-cpo = {
+     1: 1,                         ; profile version
+     2: 1,                         ; object type: CPO
+     3: cbap1-terms,
+     4: [mode: 0, exact-acceptance-digest: digest],
+     5: [],                        ; no selection statements: unilateral
+     6: key-id                     ; issuer-key-id
+   }
+
+   cbap1-exact-acceptance = {
+     1: 1,
+     2: 2,                         ; exact forum acceptance
+     3: digest,                    ; forum-terms-digest
+     4: epoch,                     ; valid-from
+     5: epoch,                     ; valid-until
+     6: policy-ref,                ; submission-receipt-profile
+     7: policy-ref,                ; withdrawal-policy
+     8: epoch,                     ; signed-at
+     9: key-id                     ; forum-key-id
+   }
+
+   cbap1-authorization = {
+     1: 1,
+     2: 3,                         ; CBAP-1 Authorization Artifact
+     3: id16,                      ; authorization-id
+     4: key-id,                    ; issuer-key-id
+     5: tstr,                      ; agent-id
+     6: digest,                    ; action-digest
+     7: epoch,                     ; not-before
+     8: epoch,                     ; not-after
+     9: digest,                    ; cpo-digest
+     10: id16                      ; nonce
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 15]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   }
+
+   cbap1-executor-verification = {
+     1: 1,
+     2: 4,                         ; executor verification record
+     3: digest,                    ; authorization-digest
+     4: id16,                      ; authorization-id
+     5: digest,                    ; action-digest
+     6: digest,                    ; cpo-digest
+     7: 1,                         ; decision: execute
+     8: epoch,                     ; verified-at
+     9: id16,                      ; nonce
+     10: key-id                    ; executor-key-id
+   }
+
+   cbap1-execution-record = {
+     1: 1,
+     2: 5,                         ; execution record
+     3: digest,                    ; authorization-digest
+     4: digest,                    ; executor-verification-digest
+     5: id16,                      ; authorization-id
+     6: digest,                    ; action-digest
+     7: 1,                         ; disposition: executed
+     8: epoch,                     ; executed-at
+     9: id16,                      ; nonce
+     10: key-id                    ; executor-key-id
+   }
+
+   cbap1-bundle = {
+     1: 1,
+     2: bstr,                      ; cpo-cose
+     3: bstr,                      ; exact-acceptance-cose
+     4: bstr,                      ; authorization-cose
+     5: bstr,                      ; executor-verification-cose
+     6: bstr,                      ; execution-record-cose
+     7: bstr,                      ; action-bytes
+     8: [+ [digest, bstr]]         ; policy-digest, policy-bytes
+   }
+
+   The CDDL entry rule for the received bundle is cbap1-bundle.  The
+   signed payload entry rules are cbap1-cpo, cbap1-exact-acceptance,
+   cbap1-authorization, cbap1-executor-verification, and cbap1-
+   execution-record, each applied to the payload of its corresponding
+   tagged COSE_Sign1 item at the assigned signed-object boundary.  The
+   cbap1-terms rule is embedded in CPO member 3.  These identifications
+   do not change the CDDL or add any wire fields.
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 16]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   The following member-label registry is normative.  The names identify
+   protocol semantics, not merely implementation variables.  An
+   implementation that assigns a listed semantic value to another label
+   is not CBAP-1 conformant even when its producer and verifier agree
+   with each other.
+
+   cbap1-terms
+      1 authorization-id
+      2 abp-digest
+      3 authorization-trust-profile-digest
+      4 authorization-issuer-key-id
+      5 authorization-validity
+      6 action-digest
+      7 forum
+      8 standing-policy
+      9 procedure
+     10 filing-window
+     11 effect-policy
+     12 selection-policy
+     13 affected-party-access
+     14 issued-at
+     15 expires-at
+     16 nonce
+
+   cbap1-cpo
+      1 profile-version
+      2 object-type
+      3 terms
+      4 exact-acceptance-reference
+      5 selection-statements
+      6 issuer-key-id
+
+   cbap1-exact-acceptance
+      1 profile-version
+      2 object-type
+      3 forum-terms-digest
+      4 valid-from
+      5 valid-until
+      6 submission-receipt-profile
+      7 withdrawal-policy
+      8 signed-at
+      9 forum-key-id
+
+   cbap1-authorization
+      1 profile-version
+      2 object-type
+      3 authorization-id
+      4 issuer-key-id
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 17]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+      5 agent-id
+      6 action-digest
+      7 not-before
+      8 not-after
+      9 cpo-digest
+     10 nonce
+
+   cbap1-executor-verification
+      1 profile-version
+      2 object-type
+      3 authorization-digest
+      4 authorization-id
+      5 action-digest
+      6 cpo-digest
+      7 decision
+      8 verified-at
+      9 nonce
+     10 executor-key-id
+
+   cbap1-execution-record
+      1 profile-version
+      2 object-type
+      3 authorization-digest
+      4 executor-verification-digest
+      5 authorization-id
+      6 action-digest
+      7 disposition
+      8 executed-at
+      9 nonce
+     10 executor-key-id
+
+   cbap1-bundle
+      1 profile-version
+      2 cpo-cose
+      3 exact-acceptance-cose
+      4 authorization-cose
+      5 executor-verification-cose
+      6 execution-record-cose
+      7 action-bytes
+      8 policy-pairs
+
+   Each nonce in CBAP-1 is an object-local opaque id16 member
+   authenticated by the signature of its enclosing signed object.
+   CBAP-1 defines no equality or inequality relation among CPO terms
+   label 16, Authorization Artifact label 10, Executor Verification
+   label 9, and Execution Record label 9.  A verifier MUST NOT reject a
+   bundle merely because any two of those nonce values are equal or
+   different, and MUST NOT infer freshness, uniqueness, single use,
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 18]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   replay resistance, or protocol ordering from their presence or value.
+   Cross-object binding in CBAP-1 is established by the authorization
+   identifier, action digest, CPO digest, Authorization Artifact digest,
+   Executor Verification digest, and the required signer/key relations.
+
+   In particular, executor-verification member 5 is always action-digest
+   and member 6 is always cpo-digest.  Execution-record member 5 is
+   authorization-id and member 6 is action-digest.  Reusing a semantic
+   label number across different maps is not a CBAP-1 design rule; only
+   the registry above assigns meaning.
+
+   The integer values have the following fixed meanings in CBAP-1:
+   filing-window basis 1 is execution_time; effect mode 0 is none;
+   affected-party access method 3 is public_transparency; forum-
+   acceptance mode 0 is exact; executor decision 1 is execute; and
+   execution disposition 1 is executed.  For every fixed CBAP-1 integer
+   vocabulary, any value other than a listed fixed value is outside the
+   CBAP-1 CDDL and fails at the containing object's closed-schema
+   boundary; it is not an extension point.  In particular, a CPO effect-
+   mode integer other than 0 fails the B6 closed-schema predicate before
+   declared_effect is completed, so declared_effect remains
+   indeterminate under the closed transition table.
+
+   The filing-window duration-seconds value MUST be in the inclusive
+   range 1..18446744073709551615.  A zero-duration contestation window
+   is not valid in CBAP-1 and fails at profile_binding_mismatch rather
+   than being interpreted as an instantaneous window.
+
+   Policy pairs in bundle member 8 MUST be sorted in nondecreasing
+   bytewise order of policy-digest and MUST NOT repeat a digest.
+   Equality satisfies the ordering predicate and is rejected by the
+   separate no-repeat predicate.  This makes the by-value bundle unique
+   rather than treating arbitrary array order as a new encoding of the
+   same evidence set.  After the five signed payloads have been
+   validated, the set of policy-digest values in bundle member 8 MUST
+   equal exactly the set referenced by CPO terms labels 8, 9, and 12 and
+   Exact Forum Acceptance labels 6 and 7.  Missing or additional policy
+   digests fail at profile_binding_mismatch.  A bundle member 8 that
+   violates its CDDL non-empty cardinality, exact pair shape, 32-byte
+   digest type/size, or policy-byte bstr type fails at
+   bundle_schema_invalid; only a CDDL-valid policy array that exceeds
+   MAX_POLICY_PAIRS, is unsorted, repeats a digest, or is internally
+   digest-inconsistent fails at policy_set_invalid.
+
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 19]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   cbap1-authorization is the deliberately small Authorization Artifact
+   format admitted by this profile.  The expected CBAP-1 ABP identifier
+   is fixed by this profile as defined below; other authorization
+   formats and ABP behaviors are outside CBAP-1.  It is not proposed as
+   a universal agent-authorization format.
+
+5.4.  CBAP-1 digest and construction rules
+
+   CBAP-1 uses these exact derivations:
+
+   action_digest = SHA-256(action_bytes)
+   policy_digest = SHA-256(policy_bytes)
+   forum_terms = [terms[1], terms[2], terms[3], terms[4], terms[5],
+                  terms[6], terms[7], terms[8], terms[9], terms[10]]
+   forum_terms_digest = H("agent-contestation-forum-terms-v1",
+                          forum_terms)
+   acceptance_digest = SHA-256(exact_acceptance_cose_bytes)
+   cpo_digest = SHA-256(cpo_cose_bytes)
+   authorization_digest = SHA-256(authorization_cose_bytes)
+   executor_verification_digest = SHA-256(
+       executor_verification_cose_bytes)
+
+   CBAP-1 permits action_bytes to be a zero-length byte string.  In that
+   case, action_digest is SHA-256 of the zero-length byte string.
+
+   The construction steps describe the dependency order, not the full
+   conditions for a positive bundle.  For a positive CBAP-1 result, all
+   applicable Section 5 encoding, resource-ceiling, and closed-schema
+   constraints and all Section 7.1 verification checks must pass.  The
+   construction sequence creates no independent verifier predicate and
+   does not replace any of those checks.
+
+   The construction order is fixed:
+
+   1.  Fix the action bytes, policy bytes, trust inputs, identifiers,
+       validity, forum, filing window, access method, times, and nonces.
+
+   2.  Compute the action and policy digests and construct cbap1-terms.
+
+   3.  Project forum_terms, compute its digest, and obtain the forum-
+       signed exact acceptance.
+
+   4.  Hash the complete signed acceptance and place that digest in the
+       CPO payload.
+
+   5.  Sign the CPO and hash the complete tagged COSE_Sign1 bytes.
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 20]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   6.  Place the CPO digest in the CBAP-1 Authorization Artifact and
+       sign it.
+
+   7.  Hash the signed Authorization Artifact and construct the executor
+       verification record.  Place authorization-digest at label 3,
+       authorization-id at label 4, action-digest at label 5, and cpo-
+       digest at label 6.
+
+   8.  Sign that record, hash it, and construct the execution record.
+       Place authorization-digest at label 3, executor-verification-
+       digest at label 4, authorization-id at label 5, and action-digest
+       at label 6.
+
+   9.  Sign the execution record and assemble the unsigned by-value
+       bundle.
+
+   No step signs or hashes a placeholder for an object that is completed
+   later.  The construction sequence specifies dependencies among
+   complete signed objects and digests; it does not define a verifier-
+   observable producer chronology.  A verifier checks only the received
+   conforming bytes and the applicable signature, digest, and binding
+   predicates in Section 7.1.  A different construction chronology that
+   yields the same conforming received bytes does not fail verification
+   solely because of that chronology.  Inconsistent signed bytes or
+   digest dependencies fail at the applicable existing predicate;
+   construction order is not a separate verification predicate.  A
+   verifier MUST hash each signed artifact from its exact received
+   conforming bytes rather than substitute a decoded-and-reconstructed
+   representation.  A reconstruction that differs by one or more bytes
+   changes the relevant digest and MUST fail verification; a byte-
+   identical reconstruction has the same digest.
+
+5.5.  CBAP-1 trust and verification inputs
+
+   The bundle is evidence, not a trust store.  A CBAP-1 verifier
+   receives separately:
+
+   *  the expected Authorization Trust Profile identifier supplied by
+      trusted local policy as an exact opaque 32-byte digest;
+
+   *  a required ordered sequence of local trust entries, which MAY be
+      empty; each entry carries the local role, exact entry-kid bytes
+      and a key-value, and forum-role entries can carry one explicit
+      forum-id-authorization text string; the complete B2 shape is
+      specified in Section 7.1;
+
+   *  a typed integer verification-time input at the verifier boundary,
+      without textual parsing or coercion by CBAP-1.
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 21]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   The verifier-local inputs are abstract values, not a wire format;
+   this document defines no serialization for them.  As applied to these
+   inputs, the terms integer, byte string, text string, sequence, and
+   map denote an integer, a byte string, a text string, an array, and a
+   map of the generic data model in Section 2 of [RFC8949].  The trust-
+   entry member names role, entry-kid, key-value, and forum-id-
+   authorization are text-string map keys with exactly those spellings.
+   Absence means that no value is supplied; null or any other
+   placeholder is a present value.
+
+   For verifier-local input, a trust entry is a map closed to role,
+   entry-kid, key-value, and optional forum-id-authorization.  The first
+   three members are required: role is a text string, entry-kid a byte
+   string, and key-value a present value whose contents are opaque at
+   B2. forum-id-authorization, if present, is exactly one text string
+   and is permitted only where role is byte-for-byte the text forum-
+   role.  Any other role with that member is malformed at B2; an unknown
+   text-string role without it is a valid local entry at B2 but never
+   matches a required signing role.  B2 visits entries in sequence order
+   for first-failure attribution only.  The values issuer-role, forum-
+   role, and executor-role identify the signed-object role assignments;
+   the set of syntactically valid local role strings is not closed to
+   those three values.
+
+   The expected CBAP-1 ABP identifier is fixed by this profile as
+   H("cbap1-authorization-binding-profile-v1", 1) and MUST be derived by
+   the verifier rather than replaced by a caller-supplied alternative.
+   The expected Authorization Trust Profile identifier is supplied by
+   local policy as an exact opaque 32-byte digest.  The verifier MUST
+   compare those supplied bytes directly and byte-for-byte with CPO
+   terms member 3; it MUST NOT derive, recompute, normalize, or
+   reinterpret that local identifier at the profile-binding predicate.
+   Untrusted bytes carried in the bundle cannot replace the locally
+   supplied identifier.  Policy bytes in the bundle establish
+   discoverability and digest equality only.  They do not become trusted
+   merely because the issuer supplied them.
+
+   The *CBAP-1 signed-object role table* is closed:
+
+
+
+
+
+
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 22]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+             +========================+=====================+
+             | Signed object          | Required trust role |
+             +========================+=====================+
+             | CPO                    | issuer-role         |
+             +------------------------+---------------------+
+             | Exact Forum Acceptance | forum-role          |
+             +------------------------+---------------------+
+             | Authorization Artifact | issuer-role         |
+             +------------------------+---------------------+
+             | Executor Verification  | executor-role       |
+             +------------------------+---------------------+
+             | Execution Record       | executor-role       |
+             +------------------------+---------------------+
+
+                                 Table 2
+
+   For each signed CBAP-1 object, trust resolution matches the entry's
+   exact role to the role assigned in the CBAP-1 signed-object role
+   table and its entry-kid bytes to the exact protected kid.  Zero
+   matches or more than one matching occurrence, including duplicates or
+   entries with different forum authorizations under the same matching
+   role and entry-kid, fail at that signed-object boundary; exactly one
+   match supplies the key-value used for signature verification after
+   structural COSE_Key checks.  Additional entries under the same role
+   with different entry-kid values are allowed, and sequence order does
+   not change match cardinality.  CBAP-1 resolves the Executor
+   Verification and Execution Record independently and MUST NOT require
+   their protected kid values or resolved trust entries to be equal;
+   different kid values are conforming when each object independently
+   resolves to exactly one executor-role trust entry and all remaining
+   predicates pass.  Independent role authorization plus the required
+   Execution Record binding to the exact signed Executor Verification
+   record does not by itself establish that the two signer keys belong
+   to the same legal, organizational, physical, or logical executor
+   identity.  An entry carrying the same kid under a different role does
+   not satisfy the assigned role.  For the Exact Forum Acceptance
+   signer, authorization for the CPO terms forum-id is evaluated
+   separately at the forum-terms boundary and MUST NOT be folded into
+   signed-object trust resolution.  The resolved forum-role entry's
+   forum-id-authorization MUST equal the exact UTF-8 bytes of the CPO
+   terms forum-id; no case folding, URI normalization, prefix matching,
+   patterns, globbing or wildcards apply.  Absence of explicit forum-id-
+   authorization on the resolved forum-role entry means authorization
+   for no forum identifier; omission MUST NOT be interpreted as wildcard
+   authorization.
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 23]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   The CBAP-1 verification-time input MUST reach the verifier boundary
+   as a typed integer in the range 0..18446744073709551615.  Text,
+   including the string "5", is not a CBAP-1 integer and MUST NOT be
+   parsed, coerced or normalized into a number at this boundary.  A
+   negative integer, an integer above that range, or any non-integer
+   value fails with verification_time_invalid before B2 and before any
+   bundle byte is consumed.  An external adapter MAY define its own
+   textual grammar outside CBAP-1, but it MUST NOT change the typed
+   verifier boundary or make a textual value reaching that boundary
+   acceptable.  Invalid inputs reaching that boundary MUST yield the
+   closed B1 reason, not an unhandled exception, panic, process abort,
+   clamping, wrapping, or substitution.  The conformance boundary for B1
+   and B2 is the point at which an implementation accepts the verifier-
+   local inputs as abstract values.  An implementation whose native
+   interface cannot represent every such value conforms at B1 and B2
+   only together with the component that accepts them and returns the B1
+   or B2 result for those the native interface cannot carry.
+
+   After the complete successful CBAP-1 procedure through boundary 22
+   passes, the final structured result contains selection_provenance:
+   unilateral, forum_acknowledgement: valid_exact,
+   pre_execution_evidence: executor_attested, and declared_effect: none.
+   During evaluation, each field completes only where Section 7.2
+   assigns its positive transition; this descriptive successful-path
+   sentence neither delays nor advances any field completion.  The
+   execution record's authenticated executed-at value starts the filing
+   window.  This is an executor-signed clock claim authenticated under
+   the closed executor-role trust-resolution rules; neither its
+   signature nor its temporal ordering establishes external wall-clock
+   accuracy or separate clock authority.  CBAP-1 uses its closed local
+   ATP digest and trust-entry sequence for their specified role and
+   profile checks, but defines no verifier-local clock-authority or skew
+   input.  Clock-authority and skew assessments belong solely to the
+   application after the CBAP-1 structured result has been returned;
+   they MUST NOT modify that returned result, its first-failure reason,
+   or any semantic field.  An application decision informed by such
+   assessments is not a CBAP-1 result value.
+
+6.  Structured result
+
+   CBAP-1 returns one closed structured result.  The result has exactly
+   sixteen semantic fields plus reasons; implementations MUST NOT add
+   profile-defined result fields or result values to this CBAP-1 result.
+
+   The closed scalar vocabulary is:
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 24]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+       +==========================+===============================+
+       | Field                    | CBAP-1 values                 |
+       +==========================+===============================+
+       | binding                  | valid, invalid, indeterminate |
+       +--------------------------+-------------------------------+
+       | pre_execution_evidence   | executor_attested, invalid,   |
+       |                          | indeterminate                 |
+       +--------------------------+-------------------------------+
+       | discoverability          | complete, incomplete,         |
+       |                          | indeterminate                 |
+       +--------------------------+-------------------------------+
+       | forum_acknowledgement    | valid_exact, invalid_scope,   |
+       |                          | invalid, indeterminate        |
+       +--------------------------+-------------------------------+
+       | forum_operational_status | not_checked                   |
+       +--------------------------+-------------------------------+
+       | selection_provenance     | unilateral, indeterminate     |
+       +--------------------------+-------------------------------+
+       | access_binding           | valid, invalid, indeterminate |
+       +--------------------------+-------------------------------+
+       | notice_evidence          | not_claimed, indeterminate    |
+       +--------------------------+-------------------------------+
+       | retrievability           | not_checked                   |
+       +--------------------------+-------------------------------+
+       | filing_window_status     | not_open, open, closed,       |
+       |                          | indeterminate                 |
+       +--------------------------+-------------------------------+
+       | policy_freshness         | indeterminate                 |
+       +--------------------------+-------------------------------+
+       | declared_effect          | none, indeterminate           |
+       +--------------------------+-------------------------------+
+       | effect_acceptance        | not_required, indeterminate   |
+       +--------------------------+-------------------------------+
+       | effect_trigger           | not_applicable, indeterminate |
+       +--------------------------+-------------------------------+
+       | effect_ordering          | not_applicable, indeterminate |
+       +--------------------------+-------------------------------+
+       | effect_application       | not_applicable, indeterminate |
+       +--------------------------+-------------------------------+
+
+                                 Table 3
+
+   filing_window_status is derived by step 22 of the CBAP-1 verification
+   procedure as not_open, open, or closed, and B22 completes the field
+   with that derived value on its positive transition.  Its
+   indeterminate value is the initialized value preserved when
+   verification stops before B22 completes the field.
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 25]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   reasons has a separate closed vocabulary.  It is [] on the positive
+   path.  On a negative path it contains exactly one of the twenty-two
+   reason codes defined by the B1 through B22 failure-precedence table,
+   and that code is the first failing boundary under the specified
+   precedence.  An implementation MAY retain additional diagnostics for
+   operators, but MUST NOT return implementation-specific strings or a
+   second reason code in reasons.
+
+   Before evaluating B1, a verifier MUST initialize the result exactly
+   as follows:
+
+   {
+     "binding": "indeterminate",
+     "pre_execution_evidence": "indeterminate",
+     "discoverability": "indeterminate",
+     "forum_acknowledgement": "indeterminate",
+     "forum_operational_status": "not_checked",
+     "selection_provenance": "indeterminate",
+     "access_binding": "indeterminate",
+     "notice_evidence": "indeterminate",
+     "retrievability": "not_checked",
+     "filing_window_status": "indeterminate",
+     "policy_freshness": "indeterminate",
+     "declared_effect": "indeterminate",
+     "effect_acceptance": "indeterminate",
+     "effect_trigger": "indeterminate",
+     "effect_ordering": "indeterminate",
+     "effect_application": "indeterminate",
+     "reasons": []
+   }
+
+   The two not_checked initial values mean that CBAP-1 has not performed
+   an operational reachability or retrievability check.  Every other
+   semantic field begins as indeterminate because no validated protocol
+   input has yet established a more specific CBAP-1 value.  The reasons
+   array begins empty.
+
+   For binding, discoverability, and declared_effect, indeterminate
+   means that the verifier has not established enough validated input to
+   select another value in that field's CBAP-1 vocabulary.  It MUST NOT
+   replace an already established binding: invalid or discoverability:
+   incomplete result.  More generally, each semantic field transitions
+   from its initial value at most once and then retains that value for
+   the remainder of verification.
+
+   The result evolves monotonically under the closed B1 through B22
+   boundaries:
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 26]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   *  For B1 through B5, a positive semantic-field completion occurs
+      only where the closed transition table explicitly assigns one
+      after the whole boundary passes.  No other semantic field
+      completes in those boundaries.
+
+   *  For signed-object boundaries B6 through B10, no positive semantic-
+      field completion assigned to a boundary occurs unless the complete
+      signed-object validation pipeline passes.  On failure, only the
+      negative transition explicitly assigned to the first failed
+      predicate may occur.
+
+   *  For cross-object boundaries B11 through B22, a predicate that
+      passes earlier in the current boundary may complete a semantic
+      field before a later predicate in that boundary fails only where
+      the closed transition table explicitly assigns that completion.
+      There is no open-ended post-failure derivation.
+
+   *  On a negative path, reasons MUST transition exactly once from []
+      to the one-element array containing the first failure-precedence
+      reason code.  On the positive path, reasons remains [] and
+      transitions zero times.
+
+   *  When a predicate fails, verification stops for result derivation
+      at that predicate.  Later predicates in the same boundary and all
+      later boundaries do not derive additional result values.
+
+   access_binding reports only the integrity and CBAP-1 constraint
+   status of the declared affected-party access data.  It is valid only
+   when the B22 positive completion occurs after the required prior
+   CBAP-1 checks and the access horizon passes.  It is invalid only
+   where the closed transition table assigns that value: CPO signature
+   failure; authenticated CPO signer key-id mismatch against the
+   authorization-issuer key-id declared in the CPO terms; failure of an
+   affected-party discovery-uri; or failure of the affected-party access
+   horizon.  Otherwise it retains its current value, including
+   initialized indeterminate on paths that stop before a listed
+   completion. access_binding does not report delivery or current
+   retrievability.
+
+   CBAP-1 performs no policy-freshness evaluation. policy_freshness
+   therefore remains indeterminate on every CBAP-1 path.
+
+   One positive-path result, for a verification_time before executed-at,
+   is:
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 27]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   {
+     "binding": "valid",
+     "pre_execution_evidence": "executor_attested",
+     "discoverability": "complete",
+     "forum_acknowledgement": "valid_exact",
+     "forum_operational_status": "not_checked",
+     "selection_provenance": "unilateral",
+     "access_binding": "valid",
+     "notice_evidence": "not_claimed",
+     "retrievability": "not_checked",
+     "filing_window_status": "not_open",
+     "policy_freshness": "indeterminate",
+     "declared_effect": "none",
+     "effect_acceptance": "not_required",
+     "effect_trigger": "not_applicable",
+     "effect_ordering": "not_applicable",
+     "effect_application": "not_applicable",
+     "reasons": []
+   }
+
+   The positive-path filing_window_status value is derived by step 22 as
+   not_open when verification_time < executed-at, open when executed-at
+   <= verification_time < filing_deadline, and closed when
+   verification_time >= filing_deadline.
+
+   A conforming implementation MUST NOT collapse this structured result
+   into a boolean such as contestable: true or into an independence
+   claim without applying an explicitly identified local policy.  In
+   particular, forum_acknowledgement: valid_exact does not establish
+   forum reachability or independence; access_binding: valid does not
+   establish delivery or current retrievability; and
+   pre_execution_evidence: executor_attested does not prove physical
+   state or remedy.
+
+7.  Verification
+
+7.1.  CBAP-1 verification procedure
+
+   The following eight signed-object validation predicates (P01-P08)
+   form an ordered pipeline within each of steps 6 through 10 below;
+   they are not separate top-level verification steps:
+
+   1.  CBAP-1 resource ceilings and Core Deterministic CBOR conformance
+       under Section 5.1 of exactly one complete tagged COSE_Sign1 item
+       consuming every byte of the bundle member bstr (P01); no trailing
+       bytes are permitted.
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 28]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   2.  Tagged COSE_Sign1 shape, unprotected-header constraints, and the
+       64-byte received-signature length constraint.
+
+   3.  Resource ceilings and Core Deterministic CBOR conformance of the
+       CBOR encoded in the protected-header byte string, and the
+       protected-header constraints, consuming the entire protected-
+       header bstr as one item with no trailing bytes (P03).
+
+   4.  Resource ceilings and Core Deterministic CBOR conformance of
+       exactly one CBOR item consuming the entire payload bstr, with no
+       trailing bytes (P04).
+
+   5.  Closed payload schema, profile version, and object type.
+
+   6.  Protected kid equality (P06) to the exact UTF-8 bytes of the
+       payload signer key-id, without normalization: CPO payload member
+       6, Exact Forum Acceptance member 9, Authorization Artifact member
+       4, Executor Verification member 10, and Execution Record member
+       10, respectively.  This comparison precedes P07 trust resolution.
+
+   7.  Unique role-authorized trust resolution: compare each entry's
+       role to the required role and entry-kid to the exact protected
+       kid, count all matching occurrences without prefiltering the
+       entry's key-value, require exactly one, and only then require the
+       selected COSE_Key to have kty = 1, crv = 6, a 32-byte byte-string
+       x, and alg = -19 when alg is present; ignore COSE_Key label-2 kid
+       and key_ops for entry matching and resolution.
+
+   8.  Signature verification over the received protected and payload
+       bytes with empty external AAD, including Ed25519 point decoding
+       of the structurally admissible 32-byte x value.
+
+   For failure-precedence purposes, the closed payload schema includes
+   every constraint expressed directly by the CBAP-1 CDDL, including
+   fixed integer values, CDDL cardinality constraints, and fixed empty
+   arrays; a fixed CDDL constraint that fails at steps 6 through 10 MUST
+   NOT be re-evaluated at steps 14, 18, or 19.  Within a closed map,
+   member constraints are evaluated in ascending numeric-label order;
+   within a list, items are evaluated from index zero upward.  For steps
+   11 through 22, predicates are evaluated in the order stated in the
+   corresponding step.  A single requirement stated over a set, a
+   grammar, or a chained inequality is one predicate; unless the step
+   expressly states an internal order, no evaluation order is defined
+   among its sub-conditions.  Where several predicates within one step
+   have no defined relative order (such as the ordering, uniqueness, and
+   digest-integrity predicates in step 5), or one predicate has
+   unordered subconditions, there is no normative first-failed predicate
+   or subcondition among those unordered checks and no implicit tie-
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 29]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   break order.  First-failure precedence still identifies the boundary;
+   the existing reason and assigned semantic-field transitions are
+   unchanged.  Implementations MAY identify multiple unordered failed
+   predicates or subconditions in separate operator diagnostics, but
+   MUST NOT use that attribution to alter reasons, semantic fields, or
+   subsequent boundary evaluation for result derivation.
+
+   A CBAP-1 verifier performs the following closed procedure in order.
+   Steps 1 through 22 correspond one-to-one with failure-precedence
+   boundaries B1 through B22; step 23 returns the structured result and
+   is not a failure boundary.  Steps 1 and 2 establish the verification-
+   time and required local-input boundaries before any bundle byte is
+   read; steps 3 through 10 then establish the outer-item, closed
+   bundle-schema, policy-set, and signed-object boundaries in
+   Section 7.2 order.  Generic resource ceilings from Section 5.1 belong
+   to the boundary currently decoding the item and are evaluated before
+   allocation, iteration, closed-schema checks, or later predicates that
+   require the decoded value.  The profile-specific MAX_POLICY_PAIRS
+   check is the exception: it belongs only to step 5/B5.  For steps 6
+   through 10, the verifier applies the eight signed-object predicates
+   listed above in their stated order before examining the next signed
+   object.  A P01, P03, or P04 incomplete-consumption failure returns
+   the current signed-object reason under its existing predicates 1
+   through 7 negative transition, not a later digest-binding reason.
+
+   1.   Require the verifier-boundary input to be a typed integer in
+        0..18446744073709551615.  Return verification_time_invalid on a
+        type, sign, or range failure without parsing or coercing text,
+        without evaluating B2, and without consuming any bundle byte.  A
+        textual value such as "5" is a type failure even if an external
+        adapter could parse it.
+
+   2.   Before parsing or consuming any bundle byte, validate the
+        separately supplied local inputs as a closed local-input
+        boundary, in the following first-failure order.  First require
+        the expected Authorization Trust Profile identifier to be
+        present as a byte string of exactly 32 bytes.  Next require the
+        local trust set to be present as an ordered sequence (an empty
+        sequence is valid).  Then visit trust entries from index zero
+        upward, requiring each entry, in order, to be a map; that it
+        contain no members other than role, entry-kid, key-value, and
+        optional forum-id-authorization; that role be present and a text
+        string; that entry-kid be present and a byte string; and that
+        key-value be present (its value remains opaque at B2).  Finally,
+        for that entry, if role is exactly the UTF-8 bytes of forum-
+        role, forum-id-authorization MAY be absent or be exactly one
+        text-string value; for every other role, presence of forum-id-
+        authorization is invalid.  Unknown text-string roles without
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 30]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+        forum authorization are permitted and cannot match a required
+        signing role.  Failure at the first applicable condition returns
+        local_input_invalid, without consuming bundle bytes or
+        completing a semantic result field.  Entry sequence order is
+        used only for B2 first-failure attribution and MUST NOT affect
+        later role-and-kid match cardinality.  B2 does not parse or
+        validate a COSE_Key, resolve a signature key, or evaluate its
+        cryptographic usability.  No numeric CBAP-1 resource ceiling is
+        imposed on the local inputs.  Operational resource failure MUST
+        NOT silently truncate, sample, or partially process them and
+        continue; it yields no CBAP-1 structured result unless a B1 or
+        B2 reason was already deterministically established in the
+        prescribed order before that failure.
+
+   3.   Before parsing the bundle, require the complete received bundle
+        to be no more than MAX_BUNDLE_BYTES.  Then parse exactly one
+        outer CBOR item and require complete input consumption, the
+        generic CBAP-1 resource ceilings applicable at the outer-item
+        boundary (including MAX_COLLECTION_MEMBERS, but excluding the
+        B5-only MAX_POLICY_PAIRS), and the Core Deterministic CBOR
+        constraints that can be evaluated without applying the closed
+        cbap1-bundle schema.  At this outer-item boundary, reject every
+        CBOR tag, including tag 18; the required tag 18 applies only to
+        each signed COSE_Sign1 object carried inside a bundle bstr.
+        Also reject duplicate map keys, indefinite-length items, non-
+        shortest arguments, disallowed simple values, floats, invalid
+        UTF-8, any declared length that cannot be consumed with checked
+        cursor arithmetic, or any outer-boundary resource ceiling
+        exceeded by a declared item.  As a required confirmation of the
+        deterministic-conformance check, re-encode that outer item under
+        Section 5.1 and require byte-for-byte equality.  This re-
+        encoding equality does not define an independently reachable
+        validation predicate: after the preceding complete outer-item
+        deterministic-conformance requirements have passed, no received
+        bundle can first fail only this equality check.  Do not reject
+        an otherwise deterministic outer item merely because its bundle
+        version, members, or member types do not match cbap1-bundle;
+        those checks belong to step 4.
+
+   4.   Require the outer item to be the closed cbap1-bundle with the
+        supported profile version, all required members, no unknown
+        members, and the required outer member types.  For bundle member
+        8, apply the complete CDDL grammar 8: [+ [digest, bstr]]
+        together with digest = bstr .size 32 at this step: require a
+        non-empty policy-set array; require each item to be exactly a
+        two-element [digest, bstr] pair; require the digest to be a
+        32-byte byte string; and require the policy bytes to be a byte
+        string.  These CDDL-expressed member-8 constraints belong to
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 31]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+        this boundary and MUST NOT be re-evaluated at step 5.  The
+        MAX_POLICY_PAIRS upper bound, profile-defined ordering,
+        uniqueness, and digest integrity are evaluated only at step 5.
+
+   5.   Validate the already CDDL-valid policy set.  First require the
+        array to contain no more than MAX_POLICY_PAIRS = 5 pairs: a
+        CDDL-valid array of 6 through 64 pairs fails at this B5
+        predicate, while an outer array of 65 or more members already
+        fails B3 under MAX_COLLECTION_MEMBERS = 64.  Then require the
+        policy-digest sequence to be in nondecreasing bytewise order,
+        reject duplicate policy digests, and recompute SHA-256 over each
+        policy byte string and require equality; no evaluation order is
+        defined among these three predicates.  At this step only the
+        MAX_POLICY_PAIRS upper bound, order, uniqueness, and internal
+        digest integrity are evaluated.  Member-8 non-empty cardinality,
+        exact pair shape, 32-byte digest type/size, and policy-byte bstr
+        type were already established at step 4 and MUST NOT be re-
+        evaluated here.  Referenced-policy presence is evaluated at step
+        14 after all five signed payloads have passed their object-
+        validation pipelines.  The upper-bound predicate remains inside
+        B5 policy_set_invalid; it creates no semantic-field transition,
+        so B5 remains P -- / N -- as specified in Section 7.2.
+
+   6.   Apply the complete signed-object validation pipeline above to
+        the CPO using its issuer-role assignment in the CBAP-1 signed-
+        object role table, and no later signed object.
+
+   7.   Apply the complete signed-object validation pipeline above to
+        the Exact Forum Acceptance using its forum-role assignment in
+        the CBAP-1 signed-object role table, and no later signed object.
+
+   8.   Apply the complete signed-object validation pipeline above to
+        the Authorization Artifact using its issuer-role assignment in
+        the CBAP-1 signed-object role table, and no later signed object.
+
+   9.   Apply the complete signed-object validation pipeline above to
+        the Executor Verification record using its executor-role
+        assignment in the CBAP-1 signed-object role table, and no later
+        signed object.
+
+   10.  Apply the complete signed-object validation pipeline above to
+        the Execution Record using its executor-role assignment in the
+        CBAP-1 signed-object role table.
+
+   11.  Hash the complete signed CPO and require equality with the
+        Authorization Artifact's CPO digest.
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 32]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   12.  Hash the complete signed Exact Forum Acceptance and require
+        equality with the CPO acceptance reference.
+
+   13.  Recompute action_digest from the bundle's action bytes.  Then,
+        in this order, require equality with CPO terms label 6,
+        Authorization Artifact label 6, Executor Verification label 5,
+        and Execution Record label 6.
+
+   14.  Evaluate these predicates in order.  Require the CPO terms to
+        use the expected CBAP-1 ABP identifier, then require direct
+        byte-for-byte equality of CPO terms label 3 with the exact
+        opaque 32-byte Authorization Trust Profile digest supplied by
+        trusted local policy; no ATP derivation is performed at this
+        predicate.  Require the CPO signer key-id to equal the CPO terms
+        authorization-issuer key-id.  Require CPO terms member 5 to
+        satisfy terms[5][0] <= terms[5][1], where terms[5][0] is not-
+        before and terms[5][1] is not-after; the Authorization Artifact
+        is not an operand of this B14 predicate.  Require the filing-
+        window duration to be in 1..18446744073709551615.  Require
+        conforming HTTPS URIs, first evaluating the URI-bearing
+        cbap1-terms members in ascending numeric-label order and nested
+        list entries in ascending index order: forum-id 7[0],
+        submission-endpoint 7[1], Standing Policy URI 8[0], procedure
+        URI 9[0], selection-policy URI 12[0], and each affected-party
+        discovery-uri at 13[i][1] for increasing i; then evaluate Exact
+        Forum Acceptance submission-receipt-profile URI 6[0] and
+        withdrawal-policy URI 7[0], in that order.  Require the CPO
+        terms forum key-id to encode as 1 through 64 UTF-8 bytes.  Let
+        referenced_policy_digests be the set of policy digests carried
+        at CPO terms labels 8, 9, and 12 and Exact Forum Acceptance
+        labels 6 and 7.  Require every digest in
+        referenced_policy_digests to be present in bundle member 8; this
+        is a set-quantified predicate and imposes no evaluation order
+        among different digests.  Then require bundle member 8 to
+        contain no policy digest outside referenced_policy_digests.  Do
+        not compare the Authorization Artifact projection or any other
+        signed-artifact digest at this step.
+
+   15.  Require the Authorization Artifact's authorization identifier,
+        issuer key-id, and validity projection to equal the
+        corresponding CPO terms.  Specifically, Authorization Artifact
+        members 7 and 8 MUST equal CPO terms[5][0] and terms[5][1],
+        respectively.  Do not compare its action digest or CPO digest at
+        this step.
+
+   16.  Project forum_terms exactly as Section 5.4 specifies.  Require
+        its digest in the already-validated and CPO-bound Exact Forum
+        Acceptance to equal the forum_terms projection.  Require the
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 33]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+        Exact Forum Acceptance signer key-id to equal the CPO terms
+        forum key-id exactly.  Require the trust entry resolved for that
+        signer at step 7 to carry a forum-id-authorization text-string
+        value with exact byte-for-byte UTF-8 equality to the CPO terms
+        forum-id; absence or any byte difference fails this predicate;
+        no pattern or wildcard semantics are applied.
+
+   17.  Hash the complete signed Authorization Artifact and require
+        equality at Executor Verification label 3 and Execution Record
+        label 3.
+
+   18.  Require the already-validated Executor Verification record to
+        carry the bound authorization identifier at label 4 and CPO
+        digest at label 6.
+
+   19.  Hash the complete signed Executor Verification record.  Require
+        the already-validated Execution Record to carry that digest at
+        label 4 and the bound authorization identifier at label 5.
+
+   20.  Using CPO terms member 5 for not-before and not-after, whose
+        equality to Authorization Artifact members 7 and 8 was
+        established at step 15, require not-before <= verified-at <=
+        executed-at <= not-after.
+
+   21.  Compute filing_deadline = executed-at + duration-seconds with
+        checked unsigned arithmetic.
+
+   22.  Using CPO terms member 5 for not-before and not-after after step
+        15 has established the Authorization Artifact projection,
+        require the Exact Forum Acceptance signed-at <= not-before,
+        valid-from <= not-before, and valid-until >= filing_deadline;
+        require CPO issued-at <= verified-at and expires-at >=
+        filing_deadline; and require at least one declared access method
+        with available-until >= filing_deadline.  Treat the filing
+        window as the half-open interval [executed-at, filing_deadline).
+        No additional rejection occurs merely because verification_time
+        < executed-at; if all other checks pass, that case yields the
+        positive result with filing_window_status: not_open and reasons:
+        [].  Derive filing_window_status as not_open when
+        verification_time < executed-at, open when executed-at <=
+        verification_time < filing_deadline, and closed when
+        verification_time >= filing_deadline.
+
+   23.  Only after step 22 has passed in full, return every field in the
+        CBAP-1 structured-result contract independently.  No positive
+        result assignment from step 22 is made before that boundary has
+        passed in full.  The positive CBAP-1 path then yields binding:
+        valid, pre_execution_evidence: executor_attested,
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 34]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+        discoverability: complete, forum_acknowledgement: valid_exact,
+        forum_operational_status: not_checked, selection_provenance:
+        unilateral, access_binding: valid, notice_evidence: not_claimed,
+        retrievability: not_checked, policy_freshness: indeterminate,
+        declared_effect: none, effect_acceptance: not_required,
+        effect_trigger: not_applicable, effect_ordering: not_applicable,
+        effect_application: not_applicable, and reasons: [];
+        filing_window_status is derived as not_open, open, or closed
+        from the supplied verification time.  It does not yield forum
+        reachability, delivery, independence, policy fairness, or
+        physical execution order.
+
+   A failure at steps 1 through 22 MUST produce the corresponding first
+   reason code at the same precedence number in the CBAP-1 failure-
+   precedence table.  The verifier MUST NOT evaluate a later failure
+   boundary for purposes of reasons before the current boundary has
+   passed.  When a boundary fails, the verifier MUST stop result
+   derivation at the first failed predicate, MUST NOT use any later
+   predicate of that boundary or any later boundary to derive the CBAP-1
+   structured result or its reasons, and MUST complete that result only
+   through the closed transition rules in the table while preserving
+   every field already completed by an earlier boundary.
+
+7.2.  CBAP-1 failure precedence and reason codes
+
+   CBAP-1 closes the externally observable failure boundary.  On the
+   positive path, reasons MUST be the empty array.  On a negative path,
+   reasons MUST contain exactly one of the codes in the table below: the
+   first failing boundary under the stated precedence.  An
+   implementation MAY retain more detailed diagnostics for operators,
+   but it MUST NOT place implementation-specific strings in reasons or
+   substitute a later, more specific failure for the first one.
+
+   +==========+=================================+======================+
+   |Precedence|Reason code                      |Boundary              |
+   +==========+=================================+======================+
+   |         1|verification_time_invalid        |The typed verifier-   |
+   |          |                                 |boundary input is not |
+   |          |                                 |an integer within the |
+   |          |                                 |CBAP-1 unsigned range;|
+   |          |                                 |text is never parsed  |
+   |          |                                 |or coerced at B1.     |
+   +----------+---------------------------------+----------------------+
+   |         2|local_input_invalid              |A required 32-byte    |
+   |          |                                 |opaque local          |
+   |          |                                 |Authorization Trust   |
+   |          |                                 |Profile digest or     |
+   |          |                                 |local ordered trust   |
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 35]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   |          |                                 |sequence is absent or |
+   |          |                                 |malformed, or a trust |
+   |          |                                 |entry violates the    |
+   |          |                                 |required closed map,  |
+   |          |                                 |member presence, type,|
+   |          |                                 |or forum authorization|
+   |          |                                 |rules, before any     |
+   |          |                                 |bundle byte is        |
+   |          |                                 |consumed.             |
+   +----------+---------------------------------+----------------------+
+   |         3|outer_encoding_invalid           |The outer item is     |
+   |          |                                 |truncated, has        |
+   |          |                                 |trailing bytes,       |
+   |          |                                 |violates Core         |
+   |          |                                 |Deterministic CBOR,   |
+   |          |                                 |uses a forbidden CBOR |
+   |          |                                 |construct, or exceeds |
+   |          |                                 |any applicable outer- |
+   |          |                                 |item resource ceiling,|
+   |          |                                 |including             |
+   |          |                                 |MAX_COLLECTION_MEMBERS|
+   |          |                                 |= 64 for the policy-  |
+   |          |                                 |pair array.  The      |
+   |          |                                 |profile-specific      |
+   |          |                                 |MAX_POLICY_PAIRS is   |
+   |          |                                 |not tested at B3.     |
+   +----------+---------------------------------+----------------------+
+   |         4|bundle_schema_invalid            |The outer item is not |
+   |          |                                 |the closed            |
+   |          |                                 |cbap1-bundle, has an  |
+   |          |                                 |unsupported profile   |
+   |          |                                 |version, contains a   |
+   |          |                                 |member of the wrong   |
+   |          |                                 |CDDL type, or violates|
+   |          |                                 |member 8 CDDL non-    |
+   |          |                                 |empty cardinality,    |
+   |          |                                 |exact pair shape,     |
+   |          |                                 |32-byte digest, or    |
+   |          |                                 |policy-byte bstr      |
+   |          |                                 |constraints.          |
+   +----------+---------------------------------+----------------------+
+   |         5|policy_set_invalid               |The CDDL-valid policy |
+   |          |                                 |array exceeds         |
+   |          |                                 |MAX_POLICY_PAIRS, is  |
+   |          |                                 |not in nondecreasing  |
+   |          |                                 |bytewise policy-digest|
+   |          |                                 |order, contains a     |
+   |          |                                 |duplicate policy      |
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 36]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   |          |                                 |digest, or is         |
+   |          |                                 |internally digest-    |
+   |          |                                 |inconsistent.         |
+   +----------+---------------------------------+----------------------+
+   |         6|cpo_invalid                      |The CPO COSE envelope,|
+   |          |                                 |payload schema        |
+   |          |                                 |including fixed CDDL  |
+   |          |                                 |constraints, object   |
+   |          |                                 |type, kid, role       |
+   |          |                                 |resolution, or        |
+   |          |                                 |signature is invalid. |
+   +----------+---------------------------------+----------------------+
+   |         7|forum_acceptance_invalid         |The Exact Forum       |
+   |          |                                 |Acceptance COSE       |
+   |          |                                 |envelope, payload     |
+   |          |                                 |schema including fixed|
+   |          |                                 |CDDL constraints,     |
+   |          |                                 |object type, kid, role|
+   |          |                                 |resolution, or        |
+   |          |                                 |signature is invalid. |
+   +----------+---------------------------------+----------------------+
+   |         8|authorization_invalid            |The Authorization     |
+   |          |                                 |Artifact COSE         |
+   |          |                                 |envelope, payload     |
+   |          |                                 |schema including fixed|
+   |          |                                 |CDDL constraints,     |
+   |          |                                 |object type, kid, role|
+   |          |                                 |resolution, or        |
+   |          |                                 |signature is invalid. |
+   +----------+---------------------------------+----------------------+
+   |         9|executor_verification_invalid    |The executor-         |
+   |          |                                 |verification COSE     |
+   |          |                                 |envelope, payload     |
+   |          |                                 |schema including fixed|
+   |          |                                 |CDDL constraints,     |
+   |          |                                 |object type, kid, role|
+   |          |                                 |resolution, or        |
+   |          |                                 |signature is invalid. |
+   +----------+---------------------------------+----------------------+
+   |        10|execution_record_invalid         |The execution-record  |
+   |          |                                 |COSE envelope, payload|
+   |          |                                 |schema including fixed|
+   |          |                                 |CDDL constraints,     |
+   |          |                                 |object type, kid, role|
+   |          |                                 |resolution, or        |
+   |          |                                 |signature is invalid. |
+   +----------+---------------------------------+----------------------+
+   |        11|cpo_binding_mismatch             |The complete signed   |
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 37]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   |          |                                 |CPO digest is not the |
+   |          |                                 |digest bound into the |
+   |          |                                 |Authorization         |
+   |          |                                 |Artifact.             |
+   +----------+---------------------------------+----------------------+
+   |        12|acceptance_binding_mismatch      |The complete signed   |
+   |          |                                 |acceptance digest is  |
+   |          |                                 |not the digest bound  |
+   |          |                                 |into the CPO.         |
+   +----------+---------------------------------+----------------------+
+   |        13|action_digest_mismatch           |The action bytes do   |
+   |          |                                 |not hash to the one   |
+   |          |                                 |action digest required|
+   |          |                                 |across the four signed|
+   |          |                                 |payloads that carry   |
+   |          |                                 |it: CPO terms label 6,|
+   |          |                                 |Authorization Artifact|
+   |          |                                 |label 6, Executor     |
+   |          |                                 |Verification label 5, |
+   |          |                                 |and Execution Record  |
+   |          |                                 |label 6.              |
+   +----------+---------------------------------+----------------------+
+   |        14|profile_binding_mismatch         |The ABP, direct       |
+   |          |                                 |comparison with the   |
+   |          |                                 |locally supplied      |
+   |          |                                 |opaque 32-byte        |
+   |          |                                 |Authorization Trust   |
+   |          |                                 |Profile digest, CPO   |
+   |          |                                 |signer-to-terms issuer|
+   |          |                                 |key-id equality, CPO  |
+   |          |                                 |terms member 5        |
+   |          |                                 |validity ordering,    |
+   |          |                                 |non-zero filing       |
+   |          |                                 |duration, HTTPS URI   |
+   |          |                                 |syntax for the        |
+   |          |                                 |required forum        |
+   |          |                                 |identifier, submission|
+   |          |                                 |endpoint, policy-     |
+   |          |                                 |reference, and        |
+   |          |                                 |affected-party        |
+   |          |                                 |discovery URI values, |
+   |          |                                 |CPO terms forum key-id|
+   |          |                                 |length, presence of   |
+   |          |                                 |every referenced      |
+   |          |                                 |policy digest, or     |
+   |          |                                 |absence of            |
+   |          |                                 |unreferenced policy   |
+   |          |                                 |digests does not match|
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 38]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   |          |                                 |the supplied trust    |
+   |          |                                 |inputs and closed     |
+   |          |                                 |profile.              |
+   +----------+---------------------------------+----------------------+
+   |        15|authorization_projection_mismatch|The Authorization     |
+   |          |                                 |Artifact projection   |
+   |          |                                 |does not equal the    |
+   |          |                                 |authorization         |
+   |          |                                 |identifier or issuer  |
+   |          |                                 |required by the CPO   |
+   |          |                                 |terms, or the validity|
+   |          |                                 |in CPO terms member 5 |
+   |          |                                 |(Authorization        |
+   |          |                                 |Artifact members 7 and|
+   |          |                                 |8 compared separately |
+   |          |                                 |to the two CPO        |
+   |          |                                 |validity members).    |
+   |          |                                 |The action digest is  |
+   |          |                                 |evaluated at          |
+   |          |                                 |precedence 13; the    |
+   |          |                                 |Authorization Artifact|
+   |          |                                 |CPO-digest binding is |
+   |          |                                 |evaluated at          |
+   |          |                                 |precedence 11, and the|
+   |          |                                 |Executor Verification |
+   |          |                                 |CPO-digest binding is |
+   |          |                                 |evaluated at          |
+   |          |                                 |precedence 18.        |
+   +----------+---------------------------------+----------------------+
+   |        16|forum_terms_mismatch             |The accepted forum-   |
+   |          |                                 |terms digest is not   |
+   |          |                                 |the exact projection  |
+   |          |                                 |defined in            |
+   |          |                                 |Section 5.4, the Exact|
+   |          |                                 |Forum Acceptance      |
+   |          |                                 |signer key-id does not|
+   |          |                                 |exactly equal the CPO |
+   |          |                                 |terms forum key-id, or|
+   |          |                                 |the resolved forum key|
+   |          |                                 |is not authorized for |
+   |          |                                 |the CPO terms forum-  |
+   |          |                                 |id.                   |
+   +----------+---------------------------------+----------------------+
+   |        17|authorization_digest_mismatch    |The complete signed   |
+   |          |                                 |Authorization Artifact|
+   |          |                                 |digest is not the     |
+   |          |                                 |digest bound into both|
+   |          |                                 |executor records.     |
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 39]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   +----------+---------------------------------+----------------------+
+   |        18|executor_verification_mismatch   |Executor Verification |
+   |          |                                 |label 4 does not carry|
+   |          |                                 |the bound             |
+   |          |                                 |authorization         |
+   |          |                                 |identifier or label 6 |
+   |          |                                 |does not carry the    |
+   |          |                                 |bound CPO digest.     |
+   +----------+---------------------------------+----------------------+
+   |        19|execution_record_mismatch        |Execution Record label|
+   |          |                                 |4 does not bind the   |
+   |          |                                 |exact signed Executor |
+   |          |                                 |Verification record or|
+   |          |                                 |label 5 does not carry|
+   |          |                                 |the bound             |
+   |          |                                 |authorization         |
+   |          |                                 |identifier.           |
+   +----------+---------------------------------+----------------------+
+   |        20|executor_ordering_invalid        |The authenticated     |
+   |          |                                 |executor times do not |
+   |          |                                 |satisfy not-before <= |
+   |          |                                 |verified-at <=        |
+   |          |                                 |executed-at <= not-   |
+   |          |                                 |after.                |
+   +----------+---------------------------------+----------------------+
+   |        21|filing_deadline_overflow         |Adding the filing     |
+   |          |                                 |duration to executed- |
+   |          |                                 |at exceeds the CBAP-1 |
+   |          |                                 |unsigned-integer      |
+   |          |                                 |range.                |
+   +----------+---------------------------------+----------------------+
+   |        22|filing_horizon_invalid           |Exact Forum Acceptance|
+   |          |                                 |signed-at is after    |
+   |          |                                 |not-before, valid-from|
+   |          |                                 |is after not-before,  |
+   |          |                                 |or valid-until is     |
+   |          |                                 |before the filing     |
+   |          |                                 |deadline; CPO issued- |
+   |          |                                 |at is after executor  |
+   |          |                                 |verified-at or        |
+   |          |                                 |expires-at is before  |
+   |          |                                 |the filing deadline;  |
+   |          |                                 |or no affected-party  |
+   |          |                                 |access declaration    |
+   |          |                                 |remains valid through |
+   |          |                                 |the filing deadline.  |
+   +----------+---------------------------------+----------------------+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 40]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+                                  Table 4
+
+   The verifier evaluates B1 verification time, then B2 required local
+   inputs, before consuming any bundle byte; only then does it evaluate
+   the outer item, the closed bundle schema, the policy set, and the
+   five signed objects in table order.  For precedences 6 through 10,
+   the verifier applies the complete signed-object validation pipeline
+   in Section 7.1 in its stated order.  Cross-object checks then follow
+   precedences 11 through 22, with predicates inside each step evaluated
+   in the order stated in Section 7.1.  Evaluation stops at the first
+   failed boundary and, within that boundary, at the first failed
+   predicate.  Later predicates of that boundary and all later
+   boundaries are not evaluated for purposes of the CBAP-1 structured
+   result.
+
+   The first-reason rule is a reproducibility rule, not permission to
+   collapse the CBAP-1 structured result.  For predicates without a
+   defined evaluation order within one step (such as the three
+   predicates in step 5 after the MAX_POLICY_PAIRS check), or for
+   unordered subconditions within one predicate, first-failure
+   precedence identifies the boundary, not a first failed predicate or
+   subcondition among unordered checks; no tie-break order is
+   introduced.  On failure, the verifier applies only the structured-
+   result transition assigned below to the first failed predicate where
+   a predicate order is defined, or to the failing boundary where none
+   is defined, changes reasons from [] to the corresponding one-element
+   array, preserves every previously completed field, and returns the
+   result.  A field without a listed transition preserves its current
+   value.  On the positive path, the listed positive completions occur
+   at their stated boundaries.  Positive completions at boundaries 6
+   through 10 occur only after the complete signed-object boundary
+   passes; at boundaries 11 through 22, an earlier passed predicate may
+   complete a field before a later predicate fails only where explicitly
+   stated below.
+
+7.2.1.  CBAP-1 structured-result transitions
+
+   The following transition rules are closed.  P identifies positive
+   completion when the boundary passes.  N identifies the transition
+   caused by the first failed predicate. -- means no semantic-field
+   transition.
+
+   *  *B1 verification_time_invalid:* P --; N --.
+
+   *  *B2 local_input_invalid:* P --; N --.
+
+   *  *B3 outer_encoding_invalid:* P --; N --.
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 41]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   *  *B4 bundle_schema_invalid:* P notice_evidence = not_claimed; N --.
+      This is the profile-determined completion for a valid closed
+      cbap1-bundle, which carries no notice member.
+
+   *  *B5 policy_set_invalid:* P --; N --.
+
+   *  *B6 cpo_invalid:* P declared_effect = none, effect_acceptance =
+      not_required, effect_trigger = not_applicable, effect_ordering =
+      not_applicable, and effect_application = not_applicable.  For N,
+      signed-object predicates 1 through 7 have no semantic-field
+      transition; signature failure sets binding = invalid and
+      access_binding = invalid.
+
+   *  *B7 forum_acceptance_invalid:* P --; any first failed signed-
+      object predicate sets forum_acknowledgement = invalid.
+
+   *  *B8 authorization_invalid:* P --; any first failed signed-object
+      predicate sets binding = invalid.
+
+   *  *B9 executor_verification_invalid:* P --; any first failed signed-
+      object predicate sets pre_execution_evidence = invalid.
+
+   *  *B10 execution_record_invalid:* P --; any first failed signed-
+      object predicate sets pre_execution_evidence = invalid.
+
+   *  *B11 cpo_binding_mismatch:* P --; N sets binding = invalid.
+
+   *  *B12 acceptance_binding_mismatch:* P --; N sets
+      forum_acknowledgement = invalid.
+
+   *  *B13 action_digest_mismatch:* P --. A mismatch at CPO terms label
+      6 or Authorization Artifact label 6 sets binding = invalid.  A
+      mismatch at Executor Verification label 5 or Execution Record
+      label 6 sets pre_execution_evidence = invalid.
+
+   *  *B14 profile_binding_mismatch:* P discoverability = complete.
+      Expected-ABP or direct expected-Authorization-Trust-Profile digest
+      mismatch has no semantic-field transition.  CPO signer key-id
+      mismatch against the terms authorization-issuer key-id sets
+      binding = invalid and access_binding = invalid.  Failure of the
+      CPO terms member 5 ordering not-before <= not-after, filing
+      duration, any HTTPS URI other than an affected-party discovery-
+      uri, or forum key-id length has no semantic-field transition.
+      Failure of an affected-party discovery-uri sets access_binding =
+      invalid.  A missing referenced policy digest sets discoverability
+      = incomplete.  An unreferenced policy digest sets discoverability
+      = complete.
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 42]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   *  *B15 authorization_projection_mismatch:* P selection_provenance =
+      unilateral, binding = valid; N sets binding = invalid.
+
+   *  *B16 forum_terms_mismatch:* P --. Accepted-digest mismatch sets
+      forum_acknowledgement = invalid_scope.  Acceptance-signer key-id
+      mismatch or resolved-signer authorization failure sets
+      forum_acknowledgement = invalid.
+
+   *  *B17 authorization_digest_mismatch:* P --; N sets
+      pre_execution_evidence = invalid.
+
+   *  *B18 executor_verification_mismatch:* P --; failure of either
+      label 4 authorization-identifier binding or label 6 CPO-digest
+      binding sets pre_execution_evidence = invalid.
+
+   *  *B19 execution_record_mismatch:* P --; failure of either label 4
+      exact Executor Verification binding or label 5 authorization-
+      identifier binding sets pre_execution_evidence = invalid.
+
+   *  *B20 executor_ordering_invalid:* P pre_execution_evidence =
+      executor_attested; N sets pre_execution_evidence = invalid.
+
+   *  *B21 filing_deadline_overflow:* P --; N --.
+
+   *  *B22 filing_horizon_invalid:* P forum_acknowledgement =
+      valid_exact, access_binding = valid, and filing_window_status
+      derived as specified in Section 7.1.  Failure of Exact Forum
+      Acceptance signed-at, valid-from, or valid-until sets
+      forum_acknowledgement = invalid_scope.  Failure of CPO issued-at
+      or expires-at has no semantic-field transition.  Failure of the
+      affected-party access horizon sets access_binding = invalid.  The
+      B22 positive transition is applied only if all B22 predicates
+      pass.  Passing an earlier subset of B22 predicates does not
+      complete forum_acknowledgement, access_binding, or
+      filing_window_status.
+
+   forum_operational_status remains not_checked, retrievability remains
+   not_checked, and policy_freshness remains indeterminate on every
+   CBAP-1 path.
+
+   The following list is the complete set of CBAP-1 field-ownership
+   clarifications for the closed failure classifications above:
+
+   *  B6 signed-object predicates 1 through 7 do not transition binding;
+      only CPO signature failure does.
+
+   *  B13 Executor Verification and Execution Record action-digest
+      failures transition pre_execution_evidence, not binding.
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 43]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   *  B14 expected-ABP and expected-Authorization-Trust-Profile
+      mismatches leave binding unchanged.
+
+   *  B17 transitions pre_execution_evidence, not binding.
+
+   *  B18 and B19 identifier or digest mismatches transition
+      pre_execution_evidence, not binding.
+
+   The closed transitions above are exhaustive for CBAP-1 failure
+   classification.  In particular, policy_set_invalid does not by itself
+   prove binding: invalid, and reachability failure is outside this
+   closed CBAP-1 byte-verification procedure.
+
+8.  Implementation Status
+
+   This section follows the guidance in [RFC7942] and is intended to be
+   removed before publication as an RFC.
+
+   The implementation evidence snapshot recorded here is current through
+   4 September 2026.  It is non-normative and does not define or
+   override CBAP-1 requirements.
+
+   The development evidence includes a Python reference implementation,
+   an oracle-blind, context-isolated Rust reconstruction, and a
+   JavaScript cross-check.  The cross-check re-encoded the external
+   positive bundle fixture byte-for-byte and verified all five Ed25519
+   signatures.  That fixture has SHA-256:
+
+   8a47e89abb2c77a9de27ffb59a5bc89a7226509236e35b0f11cf6819fd1b6646
+
+   The first frozen Rust reconstruction exposed a digest-label ambiguity
+   and remains frozen at SHA-256:
+
+   956b88d2832e4265913cb73f93e69b960ef6f1d860f8acbc5b50ea453cbab2f0
+
+   After specification repair, the frozen A3 source-and-artifact package
+   was recorded at SHA-256:
+
+   f2b9b0745ca8b751322f416ed62e73769b2396934b8beb811d5f71b4fc88b129
+
+   That reconstruction passed its 56-test baseline and matched the
+   retained evaluator for the positive fixture, the closed failure-
+   precedence corpus, and 28 URI cases.  A later specification refresh
+   implemented exact policy-set equality and the half-open filing
+   interval, added nonce non-relation regression coverage, and passed 61
+   tests.  Subsequent public-key-decoding, trust/profile-input,
+   resource-limit, and URI-port hardening on the same Rust lineage
+   extended the locked suite to 73/73 with zero failures.
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 44]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   The Rust reconstruction and associated test suite described in this
+   section correspond to a historical implementation snapshot completed
+   on 2026-09-04.  That snapshot predates the final CBAP-1 procedure
+   published in this document and is known to differ from that procedure
+   in some respects.  Later implementation revisions, if any, are
+   outside the scope of this snapshot.  This evidence does not establish
+   an independent human implementation, production deployment,
+   interoperability certification, exhaustive parser safety, or a
+   security audit.
+
+   A stable public location and explicit software license for the
+   implementation and evidence packages are to be designated as part of
+   a verifiable release publication.  Until then, this section records
+   development evidence but does not claim public package availability.
+
+   Implementation and test-package contact: Tiago Pinto
+   tiago@donttrustverify.pt (mailto:tiago@donttrustverify.pt).
+
+9.  Security Considerations
+
+9.1.  Issuer-Controlled Forum
+
+   A discoverable forum can still be biased or controlled by the issuer.
+   On the successful path, CBAP-1 reports selection_provenance:
+   unilateral.  A valid forum signature therefore does not establish
+   institutional independence.
+
+9.2.  Forum Substitution
+
+   The forum identifier, submission endpoint, key identifier, procedure,
+   and bound policy references are protected by the CBAP-1 digest and
+   signature bindings.  Substituting any of them after authorization
+   changes signed bytes or the bound forum_terms projection and
+   therefore fails at the applicable existing signature or digest-
+   binding predicate; substitution after authorization is not a separate
+   verification predicate.
+
+9.3.  Policy Equivocation
+
+   Serving different CPOs or policy documents to different audiences can
+   move equivocation into the contestation layer.  Deployments claiming
+   a consistent view SHOULD register CPOs or their digests in a
+   transparency service and MUST define how readers detect split views.
+
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 45]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+9.4.  Endpoint Availability and Network Access
+
+   Cryptographic binding and Exact Forum Acceptance do not prove current
+   endpoint availability.  CBAP-1 performs no forum-operational-status
+   or retrievability check; forum_operational_status and retrievability
+   remain not_checked.
+
+   CBAP-1 verification does not require dereferencing a signed URI.  A
+   deployment that chooses to dereference one SHOULD treat the target,
+   each redirect, and each resolved address as untrusted network input.
+   It SHOULD bound redirects, time, response size, and other resource
+   use, and SHOULD reject loopback, private, link-local, metadata-
+   service, or otherwise privileged destinations unless such access is
+   explicitly intended and separately authorized.
+
+9.5.  Deadline Control and Clock Bias
+
+   An issuer can declare a filing window that is too short to be useful.
+   Verification authenticates the filing-window inputs and checks the
+   required arithmetic; it does not establish fairness.  Relying parties
+   SHOULD apply an appropriate minimum-window policy and MUST NOT infer
+   legitimacy from syntactic validity.
+
+   The authenticated executed-at value is an executor-signed clock
+   claim, not proof of external wall-clock accuracy.  The ordering
+   predicate constrains that claim relative to verified-at and the
+   authorization interval, but it does not prevent executor-controlled
+   clock bias.  A deployment that requires protection against such bias
+   SHOULD assess clock authority and acceptable skew as a separate
+   application policy decision after CBAP-1 verification.  That
+   assessment is not a local input or a rejection predicate of the
+   closed CBAP-1 verifier.  An application MAY make a separate decision,
+   but MUST NOT modify the returned CBAP-1 result, its first-failure
+   reason, or any semantic field; the application decision is not a
+   CBAP-1 result value.  In particular, a claimed executed-at later than
+   verification_time does not itself cause a CBAP-1 failure: when all
+   other predicates pass, the filing-window status is not_open.
+
+9.6.  Standing and Privacy
+
+   A Standing Policy can exclude a person materially affected by an
+   action.  CBAP-1 makes the policy identity and supplied bytes
+   verifiable; it does not establish legal standing or policy
+   legitimacy.
+
+   Standing SHOULD be expressed by role or policy where possible.
+   Personally identifying evidence SHOULD be disclosed only under an
+   appropriate confidentiality mechanism.
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 46]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+9.7.  Abuse Controls and Credential Survivability
+
+   Anti-replay, rate limiting, authentication, and other abuse controls
+   MUST NOT silently alter the bound Standing Policy or filing window.
+
+   An action can disable the only credential or lookup path available to
+   an Affected Party after execution.  CBAP-1 binds the declared access
+   information but does not prove that a real-world retrieval method
+   survives the action.  Deployments requiring survivable access need an
+   operational method that remains usable independently of the contested
+   action.
+
+9.8.  Replay and Exact-Acceptance Scope
+
+   The Exact Forum Acceptance signs its own payload, including its
+   forum_terms_digest; it does not by itself authenticate every CBAP-1
+   cross-object relationship.  The verifier separately checks that
+   digest against the forum_terms projection, checks the forum signer
+   and resolved key authorization, and enforces other cross-object
+   bindings at their assigned boundaries.  Evidence from different
+   terms, keys, profile identifiers, policy references, or authorization
+   bytes does not become valid because labels or URIs appear similar.
+
+   CBAP-1 nonce members are object-local opaque values.  Their presence
+   or value does not establish freshness, uniqueness, single use, replay
+   resistance, or protocol ordering.
+
+9.9.  Executor Claims and Confidentiality
+
+   Signatures establish integrity and signer attribution, not physical
+   execution order or organizational identity across different keys.
+   pre_execution_evidence: executor_attested therefore establishes only
+   the signed claims accepted under the configured executor-role trust
+   inputs and the required digest and time bindings.
+
+   CBAP-1 fixes action_digest = SHA-256(action_bytes) and carries
+   action_bytes by value in the complete bundle.  When the action bytes
+   are drawn from a low-entropy space, disclosure of their action digest
+   can permit offline guessing.  Deployments SHOULD restrict access to
+   the bundle and action bytes when confidentiality is required.  A
+   deployment MUST NOT replace CBAP-1's SHA-256(action_bytes)
+   construction with a salted commitment and still claim CBAP-1
+   conformance.
+
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 47]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+9.10.  Historical Verification and Common Control
+
+   Historical verification depends on the signed bytes and the trust
+   inputs accepted by the verifier for the relevant role.  CBAP-1 does
+   not define a separate key-rotation or continuity protocol.
+
+   Distinct issuer, forum, and executor keys establish cryptographic
+   separation, not organizational, legal, physical, or logical
+   independence.  Implementations MUST NOT infer institutional
+   independence merely from the number of valid signatures or distinct
+   key identifiers.
+
+10.  IANA Considerations
+
+   This document requests no IANA action.
+
+11.  References
+
+11.1.  Normative References
+
+   [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
+              Requirement Levels", BCP 14, RFC 2119,
+              DOI 10.17487/RFC2119, March 1997,
+              <https://www.rfc-editor.org/rfc/rfc2119>.
+
+   [RFC3986]  Berners-Lee, T., Fielding, R., and L. Masinter, "Uniform
+              Resource Identifier (URI): Generic Syntax", STD 66,
+              RFC 3986, DOI 10.17487/RFC3986, January 2005,
+              <https://www.rfc-editor.org/rfc/rfc3986>.
+
+   [RFC6234]  Eastlake 3rd, D. and T. Hansen, "US Secure Hash Algorithms
+              (SHA and SHA-based HMAC and HKDF)", RFC 6234,
+              DOI 10.17487/RFC6234, May 2011,
+              <https://www.rfc-editor.org/rfc/rfc6234>.
+
+   [RFC8032]  Josefsson, S. and I. Liusvaara, "Edwards-Curve Digital
+              Signature Algorithm (EdDSA)", RFC 8032,
+              DOI 10.17487/RFC8032, January 2017,
+              <https://www.rfc-editor.org/rfc/rfc8032>.
+
+   [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
+              2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
+              May 2017, <https://www.rfc-editor.org/rfc/rfc8174>.
+
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 48]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   [RFC8610]  Birkholz, H., Vigano, C., and C. Bormann, "Concise Data
+              Definition Language (CDDL): A Notational Convention to
+              Express Concise Binary Object Representation (CBOR) and
+              JSON Data Structures", RFC 8610, DOI 10.17487/RFC8610,
+              June 2019, <https://www.rfc-editor.org/rfc/rfc8610>.
+
+   [RFC8949]  Bormann, C. and P. Hoffman, "Concise Binary Object
+              Representation (CBOR)", STD 94, RFC 8949,
+              DOI 10.17487/RFC8949, December 2020,
+              <https://www.rfc-editor.org/rfc/rfc8949>.
+
+   [RFC9052]  Schaad, J., "CBOR Object Signing and Encryption (COSE):
+              Structures and Process", STD 96, RFC 9052,
+              DOI 10.17487/RFC9052, August 2022,
+              <https://www.rfc-editor.org/rfc/rfc9052>.
+
+   [RFC9053]  Schaad, J., "CBOR Object Signing and Encryption (COSE):
+              Initial Algorithms", RFC 9053, DOI 10.17487/RFC9053,
+              August 2022, <https://www.rfc-editor.org/rfc/rfc9053>.
+
+   [RFC9110]  Fielding, R., Ed., Nottingham, M., Ed., and J. Reschke,
+              Ed., "HTTP Semantics", STD 97, RFC 9110,
+              DOI 10.17487/RFC9110, June 2022,
+              <https://www.rfc-editor.org/rfc/rfc9110>.
+
+   [RFC9864]  Jones, M.B. and O. Steele, "Fully-Specified Algorithms for
+              JSON Object Signing and Encryption (JOSE) and CBOR Object
+              Signing and Encryption (COSE)", RFC 9864,
+              DOI 10.17487/RFC9864, October 2025,
+              <https://www.rfc-editor.org/rfc/rfc9864>.
+
+11.2.  Informative References
+
+   [I-D.pinto-agent-authz-contestability]
+              Pinto, T., "Contestability Bindings for Authorized Agent
+              Actions", Work in Progress, Internet-Draft, draft-pinto-
+              agent-authz-contestability-01, 10 September 2026,
+              <https://datatracker.ietf.org/doc/html/draft-pinto-agent-
+              authz-contestability-01>.
+
+   [RFC6874]  Carpenter, B., Cheshire, S., and R. Hinden, "Representing
+              IPv6 Zone Identifiers in Address Literals and Uniform
+              Resource Identifiers", RFC 6874, DOI 10.17487/RFC6874,
+              February 2013, <https://www.rfc-editor.org/rfc/rfc6874>.
+
+   [RFC7049]  Bormann, C. and P. Hoffman, "Concise Binary Object
+              Representation (CBOR)", RFC 7049, DOI 10.17487/RFC7049,
+              October 2013, <https://www.rfc-editor.org/rfc/rfc7049>.
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 49]
+
+Internet-Draft                   CBAP-1                    November 2026
+
+
+   [RFC7942]  Sheffer, Y. and A. Farrel, "Improving Awareness of Running
+              Code: The Implementation Status Section", BCP 205,
+              RFC 7942, DOI 10.17487/RFC7942, July 2016,
+              <https://www.rfc-editor.org/rfc/rfc7942>.
+
+   [RFC9844]  Carpenter, B. and R. Hinden, "Entering IPv6 Zone
+              Identifiers in User Interfaces", RFC 9844,
+              DOI 10.17487/RFC9844, August 2025,
+              <https://www.rfc-editor.org/rfc/rfc9844>.
+
+Acknowledgements
+
+   The author thanks Emek Can Doğru and Iman Schrock for their review of
+   [I-D.pinto-agent-authz-contestability], from which this profile was
+   extracted.
+
+Author's Address
+
+   Tiago Pinto
+   Independent Researcher
+   Portugal
+   Email: tiago@donttrustverify.pt
+   URI:   https://donttrustverify.pt
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Pinto                      Expires 23 May 2027                 [Page 50]

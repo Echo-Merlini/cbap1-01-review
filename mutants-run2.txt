@@ -1,0 +1,64 @@
+killed  0 verify.py: if cpo_digest != aa[9]:
+killed  1 verify.py: if sha256(b[3]) != cpo[4][1]:
+killed  2 verify.py: if ad != val:
+killed  3 verify.py: if terms[2] != EXPECTED_ABP:
+killed  4 verify.py: if terms[3] != atp:
+killed  5 verify.py: if cpo[6] != terms[4]:
+killed  6 verify.py: if not terms[5][0] <= terms[5][1]:
+killed  7 verify.py: if not 1 <= terms[10][1] <= U64_MAX:
+killed  8 verify.py: raise Fail(14, "uri " + u)
+killed  9 verify.py: if not is_cbap1_uri(acc[1]):
+killed 10 verify.py: if not 1 <= len(terms[7][2].encode("utf-8")) <= 64:
+killed 11 verify.py: if not referenced <= present:
+killed 12 verify.py: if not present <= referenced:
+killed 13 verify.py: aa[3] == terms[1] and
+killed 14 verify.py: and aa[8] == terms[5][1]
+killed 15 verify.py: if H("agent-contestation-forum-terms-v1", forum_terms) != ea[3]:
+killed 16 verify.py: if ea[9] != terms[7][2]:
+killed 17 verify.py: if fa is ABSENT or
+killed 18 verify.py: ev[3] == auth_digest and
+killed 19 verify.py: ev[4] == terms[1] and
+killed 20 verify.py: and ev[6] == cpo_digest
+killed 21 verify.py: er[4] == sha256(b[5]) and
+killed 22 verify.py: if not (nb <= ev[8] <= er[8] <= na):
+killed 23 verify.py: if deadline > U64_MAX:
+killed 24 verify.py: ea[8] <= nb and
+killed 25 verify.py: and ea[5] >= deadline
+killed 26 verify.py: terms[14] <= ev[8] and
+killed 27 verify.py: if not any(acc[2] >= deadline
+killed 28 verify.py: elif vt < deadline:
+killed 29 verify.py: if vt < er[8]:
+killed 30 verify.py: if len(pairs) > MAX_POLICY_PAIRS:
+killed 31 verify.py: any(digs[i] > digs[i + 1] for i in range(len(digs) - 1)) or
+killed 32 verify.py: len(set(digs)) != len(digs) or
+killed 33 verify.py: if kid != got[signer_label].encode("utf-8"):
+killed 34 verify.py: if len(matches) != 1:
+killed 35 verify.py: if h4 and not (type(alg) is int and alg == -19):
+killed 36 verify.py: if len(sig) != 64:
+killed 37 verify.py: alg == -19 and type(kid)
+killed 38 verify.py: if unprot.items:
+killed 39 verify.py: tags == [18]
+killed 40 verify.py: if e["role"] != "forum-role" or
+killed 41 verify.py: if not (type(vt) is int and 0 <= vt <= U64_MAX):
+killed 42 verify.py: if f.boundary == 6 and sig:
+killed 43 verify.py: r.set(notice_evidence="not_claimed")
+killed 44 ed25519_strict.py: if not (0 <= S < L):
+killed 45 ed25519_strict.py: if not _is_ident(_mul(L, A)) or _is_ident(A):
+killed 46 ed25519_strict.py: if not _is_ident(_mul(L, R)) or _is_ident(R):
+killed 47 ed25519_strict.py: if y >= p:
+        return None
+killed 48 ed25519_strict.py: return None if sign else 0
+killed 49 uri.py: if not re.fullmatch(r"[1-9][0-9]*", port) or int(port) > 65535:
+killed 50 uri.py: if m.group("host") == "":
+killed 51 uri.py: IPVFUTURE = rf"v[0-9A-Fa-f]+\.[{UNRESERVED}{SUB_DELIMS}:]+"
+killed 52 dcbor.py: if v < minimum:
+                raise DecodeError("non-shortest argume
+killed 53 dcbor.py: if prev is not None and not (prev < kenc):
+SURVIVED 54 dcbor.py: if kenc in seen:
+                    raise DecodeError("duplicate map 
+killed 55 dcbor.py: if v and depth + 1 > MAX_NESTING_DEPTH:
+                raise DecodeEr
+killed 56 dcbor.py: if ai in (20, 21, 22):
+killed 57 dcbor.py: if dec.i != len(data):
+        raise DecodeError("trailing bytes")
+mutants killed 57/58
