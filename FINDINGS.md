@@ -1,6 +1,6 @@
 # Independent review: draft-pinto-cbap-1-01 (blind, text-only)
 
-Status: INTERNAL DRAFT. Not shared. Echo / trustless-ai, 2 Dec 2026.
+Status: published 2 Dec 2026 (Echo-Merlini). Questions are open as issues on the author's repository.
 
 ## Method
 - Input: only the draft text, pinned at `pinned/draft-pinto-cbap-1-01.txt`,
