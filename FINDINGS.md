@@ -50,3 +50,13 @@ Notes were frozen at tag `notes-frozen-before-author-vectors` (commit 36a4ba2; F
   - Q3 (`discoverability = complete` on an unreferenced policy): the corpus independently expects `complete` (b14-p09-unreferenced-policy), so the author reads it as we did. Withdrawn as a question.
   - Q1 (map "members" = pairs or items): not exercised. No corpus artifact has an outer map of 33–64 pairs. Still open.
   - Q2 (inclusive end instants) and Q4 (extra COSE_Key members such as `d`): not settled by the corpus. Still open.
+
+## Comparison with Pavlo's cold review (opened after both freezes)
+Source: github.com/pipavlo82/cbap1-independent-review at 0e42b2bb (2 Dec 2026), read as data only.
+
+- Both blind readings agree with the author's 185 vectors on every result field. Two independent text-only implementations plus the author's corpus now give the same answers on those 185 cases.
+- **Q1 (map "members")**: Pavlo's codec also counts pairs (`n>64` on the pair count, stage1/codec.py:66). So both blind readings chose pairs, but the text still doesn't say so. It stays a clarity question, now weaker: a one-line "a map member is a key/value pair" would close it.
+- **Q4 (extra COSE_Key members)**: Pavlo flagged the same area independently ("deserves cross-implementation probing", stage1/COLD_REVIEW_REPORT.md). Convergent.
+- **Q2 (inclusive end instants)**: not raised by Pavlo. Ours alone.
+- **Corpus window-edge gap**: not raised by Pavlo. Ours alone.
+- Mutation results rhyme: Pavlo's surviving "map_order_primary_guard" and our surviving duplicate-key mutant are the same kind of thing, a redundant check whose job a retained backstop does with the same external result.
