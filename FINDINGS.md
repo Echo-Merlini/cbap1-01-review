@@ -35,3 +35,18 @@ Phrased as questions; none is claimed to be a defect.
 
 ## Cross-check against the author's material (later)
 After freezing this file: run `vectors/cbap1-01-negative-v1` from the author's repository. The author says only that set is at -01, and issue #8 is a known gap. Then record every disagreement as text-enough / guessed / text-contradiction.
+
+## Cross-check against the author's corpus (after the freeze)
+Notes were frozen at tag `notes-frozen-before-author-vectors` (commit 36a4ba2; FINDINGS.md sha256 c30edb1d…9e79) before the corpus was opened.
+
+- Corpus: github.com/CryptoGeekPT/draft-pinto-cbap-1 at 65f3b7ee (30 Nov 2026), `vectors/cbap1-01-negative-v1`. Its `authority_sha256` is byte-identical to our pinned draft hash. All 555 listed files match SHA256SUMS, and SHA256SUMS matches the README hash (3bc03113…cc36). Read as data only; none of the author's code was run.
+- **Result: 185/185 agree** on the reason and on all 17 result members (182 negative vectors plus 3 positive controls). Runner: `tests/run_author_vectors.py`.
+- Proof the comparison can fail. Verifier mutants run against the corpus:
+  - B16 invalid_scope→invalid: 181/185 agree.
+  - B6 transition on any predicate instead of the signature only: 161/185.
+  - Trust match `<1` instead of `!=1`: 179/185.
+- **Corpus gap (constructive):** a half-open-window off-by-one (`vt <= deadline` treated as open) still agrees **185/185**. All three positive controls use verification_time = executed-at (1800000300). Suggestion: positive controls at executed-at − 1 (not_open), deadline − 1 (open) and deadline (closed). Our own suite has these.
+- Effect on our questions:
+  - Q3 (`discoverability = complete` on an unreferenced policy): the corpus independently expects `complete` (b14-p09-unreferenced-policy), so the author reads it as we did. Withdrawn as a question.
+  - Q1 (map "members" = pairs or items): not exercised. No corpus artifact has an outer map of 33–64 pairs. Still open.
+  - Q2 (inclusive end instants) and Q4 (extra COSE_Key members such as `d`): not settled by the corpus. Still open.
