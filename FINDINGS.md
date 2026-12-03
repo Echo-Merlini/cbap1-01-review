@@ -1,6 +1,6 @@
 # Independent review: draft-pinto-cbap-1-01 (blind, text-only)
 
-Status: published 2 Dec 2026 (Echo-Merlini). Questions are open as issues on the author's repository.
+Status: published 2 Dec 2026 (Echo-Merlini). Q1 and Q2 answered by the author on 3 Dec; v3 vectors pending.
 
 ## Method
 - Input: only the draft text, pinned at `pinned/draft-pinto-cbap-1-01.txt`,
@@ -60,3 +60,13 @@ Source: github.com/pipavlo82/cbap1-independent-review at 0e42b2bb (2 Dec 2026), 
 - **Q2 (inclusive end instants)**: not raised by Pavlo. Ours alone.
 - **Corpus window-edge gap**: not raised by Pavlo. Ours alone.
 - Mutation results rhyme: Pavlo's surviving "map_order_primary_guard" and our surviving duplicate-key mutant are the same kind of thing, a redundant check whose job a retained backstop does with the same external result.
+
+## Cross-check against the author's v2 corpus (3 Dec 2026)
+- Corpus: `vectors/cbap1-01-negative-v2` at 382d63c, 183 negative vectors plus 3 positive controls. All 558 listed files match SHA256SUMS, and SHA256SUMS matches the README hash (025db636…b79a). Read as data only.
+- **Result: 186/186 agree** on the reason and all 17 result members, with the unchanged verifier.
+- The closed-interval mutant (`verification_time == filing_deadline` treated as `open`) also agrees **186/186** on v2: the three positive controls still share one verification time. The author confirmed the gap on issue #9 and will add the three window controls to v3.
+
+## Author's answers (issues #9 and #10, 3 Dec 2026)
+- Q1 (map "members"): a member is a key/value pair (RFC 8949 §3.1). 33 pairs fail B4 with `bundle_schema_invalid`; 65 pairs fail B3 with `outer_encoding_invalid`. Our reading. To be made explicit in -02, with both cases in v3.
+- Q2 (end instants): `>=` stands as written. Producers must set `valid-until`, `expires-at` and at least one `available-until` to reach `filing_deadline`; `filing_deadline - 1` is insufficient. To be clarified in -02, no operator change.
+- Next: run the verifier and the off-by-one mutant against v3 when it is published.
