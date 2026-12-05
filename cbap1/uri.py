@@ -30,7 +30,8 @@ IPV6 = (
     )
     + ")"
 )
-IPVFUTURE = rf"v[0-9A-Fa-f]+\.[{UNRESERVED}{SUB_DELIMS}:]+"
+# "v" is an ABNF literal, so case-insensitive (RFC 5234 Section 2.3): "V1.a" is IPvFuture too
+IPVFUTURE = rf"[vV][0-9A-Fa-f]+\.[{UNRESERVED}{SUB_DELIMS}:]+"
 IP_LITERAL = rf"\[(?:{IPV6}|{IPVFUTURE})\]"
 HOST = rf"(?:{IP_LITERAL}|{IPV4}|{REG_NAME})"
 PORT = r"[0-9]*"

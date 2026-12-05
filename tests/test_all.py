@@ -69,11 +69,12 @@ except DecodeError:
 
 # ---------- URI Table 1 ----------
 ACCEPT = ["https://forum.example", "https://forum.example:1/", "https://forum.example:443/cases?open=1",
-          "https://forum.example:65535/", "https://[2001:db8::1]/cases", "https://[v1.a]/cases", "https://forum.example/%2Fcase"]
+          "https://forum.example:65535/", "https://[2001:db8::1]/cases", "https://[v1.a]/cases", "https://forum.example/%2Fcase",
+          "https://[V1.a]/cases"]  # not in Table 1: ABNF literal "v" is case-insensitive (author v3 control)
 REJECT = ["HTTPS://forum.example/", "https://", "https://user@forum.example/", "https://forum.example:/",
           "https://forum.example:0/", "https://forum.example:00/", "https://forum.example:0443/", "https://forum.example:00001/",
           "https://forum.example:65536/", "https://forum.example/%2/", "https://forum.example/#part", "https://[:::]/",
-          "https://[v1.]/", "https://[fe80::1%25eth0]/", "https://forum.example/a[b]", "https://forum.example/?a=[b]"]
+          "https://[v1.]/", "https://[V1.]/", "https://[x1.a]/", "https://[fe80::1%25eth0]/", "https://forum.example/a[b]", "https://forum.example/?a=[b]"]
 for u in ACCEPT:
     check("uri accept " + u, is_cbap1_uri(u))
 for u in REJECT:

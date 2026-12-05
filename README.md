@@ -13,9 +13,11 @@ An independent, text-only implementation and review of
 
 | Check | Result |
 |---|---|
-| Own prove-it-can-fail suite (`tests/test_all.py`) | 152/152 |
+| Own prove-it-can-fail suite (`tests/test_all.py`) | 155/155 |
 | Verifier mutants (`tests/mutants.py`) | 57/58 killed; the survivor is explained in FINDINGS |
 | Author corpus `cbap1-01-negative-v1` at 65f3b7ee (`tests/run_author_vectors.py`) | 185/185, all result members |
+| Author corpus `cbap1-01-negative-v2` at 382d63c | 186/186 |
+| Author corpus `cbap1-01-negative-v3` at f989acd5 | 220/220 after one fix on our side (IPvFuture `V`, see FINDINGS) |
 
 ## Reproduce
 

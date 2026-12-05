@@ -70,3 +70,11 @@ Source: github.com/pipavlo82/cbap1-independent-review at 0e42b2bb (2 Dec 2026), 
 - Q1 (map "members"): a member is a key/value pair (RFC 8949 §3.1). 33 pairs fail B4 with `bundle_schema_invalid`; 65 pairs fail B3 with `outer_encoding_invalid`. Our reading. To be made explicit in -02, with both cases in v3.
 - Q2 (end instants): `>=` stands as written. Producers must set `valid-until`, `expires-at` and at least one `available-until` to reach `filing_deadline`; `filing_deadline - 1` is insufficient. To be clarified in -02, no operator change.
 - Next: run the verifier and the off-by-one mutant against v3 when it is published.
+
+## Cross-check against the author's v3 corpus (5 Dec 2026)
+- Corpus: `vectors/cbap1-01-negative-v3` at f989acd5, 206 negative vectors plus 14 positive controls. All 660 lines of SHA256SUMS match (SHA256SUMS sha256 `6fff263f…fbbd`). The v1 and v2 directories are byte-identical to 65f3b7ee and 382d63c. Read as data only.
+- Issue #10 (a): `b4-p01-outer-map-33-pairs` gives `bundle_schema_invalid` and `b3-p02-outer-map-65-pairs` gives `outer_encoding_invalid`. Both agree on all 17 result members.
+- **First run: 219/220. The one difference was a bug on our side.** For `uri-ipvfuture-upper-v` (`https://[V1.a]/cases`, not in Table 1), our verifier returned `profile_binding_mismatch`. The IPvFuture rule matched only a lowercase `v`, but in RFC 3986 the `v` is an ABNF literal, which is case-insensitive (RFC 5234 Section 2.3). The scheme is unaffected: the profile requires the exact lowercase `https`. Fix: `[vV]`, with new tests `[V1.a]` (accept) and `[V1.]` and `[x1.a]` (reject). The accept test fails against the old rule.
+- After the fix: v3 220/220, v2 186/186, v1 185/185; own suite 155/155.
+- Issue #9: the window controls close the gap. The closed-interval mutant (`vt <= deadline` treated as open) agreed 186/186 on v2. On v3 it fails on `window-closed`.
+
